@@ -1,3 +1,4 @@
+
 name: Identity Service CI
 
 on:
@@ -17,6 +18,25 @@ jobs:
   build:
     name: Build and Test
     runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: fixforward_identity_db
+          POSTGRES_USER: fixforward_identity_user
+          POSTGRES_PASSWORD: ci_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixforward_identity_user -d fixforward_identity_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DB_USERNAME: fixforward_identity_user
+      DB_PASSWORD: ci_test_password
 
     steps:
       - name: Checkout source code
