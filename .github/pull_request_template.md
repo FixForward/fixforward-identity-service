@@ -1,50 +1,75 @@
-## Pull Request Summary
+# Pull Request
 
-<!-- Briefly explain what this PR implements or fixes. -->
+## 1. Summary
+Briefly describe what this PR implements, changes, or fixes.
 
-## Related Issue
+## 2. Related Issue
+- Closes:
+- Related issue(s):
 
-Closes #
-
-## Task Information
-
+## 3. Task Information
 - Task ID:
 - Phase:
 - Developer:
 
-## Changes Made
+## 4. Changes Made
+-
+-
+-
 
-- 
-- 
-- 
-
-## Implementation Checklist
-
+## 5. Implementation Checklist
 - [ ] Implementation completed
-- [ ] Unit tests written
-- [ ] Integration tests completed, if applicable
-- [ ] Existing functionality verified
-- [ ] Input validation implemented
-- [ ] Exception handling implemented
+- [ ] Code follows project conventions
+- [ ] Input validation implemented, where applicable
+- [ ] Exception handling implemented, where applicable
 - [ ] Security and authorization considered
-- [ ] Documentation updated
+- [ ] Changes limited to the intended scope
+- [ ] No unrelated changes included
 
-## Testing Evidence
+## 6. Testing
+- [ ] Build passes
+- [ ] Unit tests written/run, where applicable
+- [ ] Integration tests completed, where applicable
+- [ ] Existing functionality verified
+- [ ] No existing functionality unintentionally broken
 
-<!-- Mention commands executed and test results. -->
+**Testing commands executed:**
 
-## Screenshots / API Responses
+**Testing results:**
 
-<!-- Add screenshots or Postman responses when relevant. -->
+## 7. Impact Assessment
+- [ ] No other service affected
+- [ ] API changes
+- [ ] Database changes
+- [ ] Configuration/environment changes
+- [ ] Infrastructure changes
+- [ ] Security/authentication changes
 
-## Reviewer Checklist
+**Affected services/components:**
 
+## 8. Documentation
+- [ ] Documentation updated where necessary
+- [ ] README updated, if applicable
+- [ ] Configuration/environment documentation updated, if applicable
+
+## 9. Security & Repository Checklist
+- [ ] No secrets or credentials committed
+- [ ] No unnecessary/generated files included
+- [ ] No sensitive information exposed in logs or responses
+
+## 10. Evidence
+Screenshots, logs, API responses, or other relevant evidence (if applicable).
+
+## 11. Reviewer Checklist
+- [ ] Business/task requirements satisfied
 - [ ] Code reviewed
-- [ ] Business requirements satisfied
 - [ ] No obvious security issues
 - [ ] Tests pass
 - [ ] No unrelated changes
+- [ ] Implementation is maintainable
 
-## Additional Notes
+## 12. Reviewer Notes
+Anything the reviewer should specifically inspect.
 
-<!-- Mention dependencies, risks or follow-up tasks. -->
+## 13. Additional Notes / Risks
+Mention dependencies, breaking changes, risks, limitations, or follow-up tasks.
