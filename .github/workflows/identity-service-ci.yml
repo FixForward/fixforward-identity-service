@@ -37,6 +37,7 @@ jobs:
     env:
       DB_USERNAME: fixforward_identity_user
       DB_PASSWORD: ci_test_password
+      JWT_SECRET: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
 
     steps:
       - name: Checkout source code
