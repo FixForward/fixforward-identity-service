@@ -1,2 +1,309 @@
-# fixforward-identity-service
+# FixForward Identity Service
+
 Identity and authentication microservice for FixForward, responsible for user registration, login, JWT authentication and role-based access control.
+
+## 1. Overview
+
+The Identity Service provides authentication and identity management capabilities for the FixForward platform.
+
+### Responsibilities
+
+- User registration
+- User login and credential verification
+- Secure password hashing using BCrypt
+- JWT access-token generation and validation
+- Role-based access control
+- Authenticated customer endpoint
+
+### Supported Roles
+
+| Role | Description |
+|---|---|
+| CUSTOMER | Customer users |
+| PROVIDER | Service providers |
+| ADMIN | Platform administrators |
+
+## 2. Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| Java 21 | Backend development |
+| Spring Boot 4.2.0 | Application framework |
+| Spring Security | Authentication and authorization |
+| Spring Data JPA | Database persistence |
+| PostgreSQL | Relational database |
+| Flyway | Database migrations |
+| Maven | Build management |
+| JWT | Token-based authentication |
+| BCrypt | Password hashing |
+| Springdoc OpenAPI | API documentation |
+| Docker | Containerization |
+
+## 3. Project Structure
+
+```text
+fixforward-identity-service/
+│
+├── .github/
+│   └── workflows/
+│       └── identity-service-ci.yml
+│
+├── .mvn/
+│
+├── src/
+│   ├── main/
+│   │   ├── java/com/fixforward/identity/
+│   │   │   ├── config/
+│   │   │   ├── controller/
+│   │   │   ├── dto/
+│   │   │   ├── entity/
+│   │   │   ├── exception/
+│   │   │   ├── repository/
+│   │   │   └── service/
+│   │   │
+│   │   └── resources/
+│   │       ├── db/migration/
+│   │       └── application.properties
+│   │
+│   └── test/
+│
+├── Dockerfile
+├── pom.xml
+├── mvnw
+├── mvnw.cmd
+└── README.md
+```
+
+## 4. Prerequisites
+
+Install the following software:
+
+- Java Development Kit 21
+- Docker Desktop
+- PostgreSQL 17 or compatible version
+- Git
+- Visual Studio Code or another Java IDE
+
+## 5. Environment Configuration
+
+The application uses environment variables for database credentials and JWT configuration.
+
+Create a local `.env` file in the project root.
+
+Example:
+
+```dotenv
+DB_USERNAME=your_database_username
+DB_PASSWORD=your_database_password
+JWT_SECRET=your_base64_encoded_jwt_secret
+```
+
+Never commit `.env` or actual credentials to GitHub.
+
+The JWT secret must be Base64-encoded and decode to at least 32 bytes.
+
+The application uses the following database configuration:
+
+| Property | Default |
+|---|---|
+| Database | fixforward_identity_db |
+| Host | localhost |
+| Port | 5432 |
+| Driver | PostgreSQL |
+
+## 6. Database Setup
+
+Create a PostgreSQL database named:
+
+```text
+fixforward_identity_db
+```
+
+Configure the database username and password through environment variables.
+
+Flyway automatically executes database migrations during application startup.
+
+Hibernate validates the database schema against the JPA entities.
+
+## 7. Running Locally
+
+Open the project directory in a terminal.
+
+Build and verify:
+
+```powershell
+.\mvnw.cmd clean verify
+```
+
+Start the application:
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+The service starts at:
+
+```text
+http://localhost:8080
+```
+
+## 8. Docker Deployment
+
+The project includes a multi-stage Dockerfile using Java 21.
+
+The Docker image can be built with:
+
+```powershell
+docker build -t fixforward-identity-service:local .
+```
+
+The container listens on port 8080.
+
+When running the container, configure:
+
+| Environment Variable | Description |
+|---|---|
+| DB_HOST | PostgreSQL hostname |
+| DB_PORT | PostgreSQL port |
+| DB_USERNAME | Database username |
+| DB_PASSWORD | Database password |
+| JWT_SECRET | Base64-encoded JWT secret |
+
+For PostgreSQL running on the Windows host, Docker Desktop can use `host.docker.internal` as the database hostname.
+
+## 9. API Endpoints
+
+Base URL:
+
+```text
+http://localhost:8080/api/v1/identity
+```
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | /register | Register a new customer |
+| POST | /login | Authenticate a user |
+| GET | /customer/me | Retrieve authenticated customer identity |
+
+### Registration
+
+```http
+POST /api/v1/identity/register
+Content-Type: application/json
+```
+
+Example request:
+
+```json
+{
+  "fullName": "Rahul Sharma",
+  "email": "rahul@example.com",
+  "password": "ExamplePassword123",
+  "phoneNumber": "9876543210"
+}
+```
+
+Successful registration returns HTTP 201 Created.
+
+### Login
+
+```http
+POST /api/v1/identity/login
+Content-Type: application/json
+```
+
+Example request:
+
+```json
+{
+  "email": "rahul@example.com",
+  "password": "ExamplePassword123"
+}
+```
+
+Successful login returns an access token and token expiration information.
+
+### Customer Identity
+
+```http
+GET /api/v1/identity/customer/me
+Authorization: Bearer <access_token>
+```
+
+Returns the authenticated user's email and role.
+
+## 10. Authentication and Authorization
+
+The service uses stateless JWT-based authentication.
+
+Authentication flow:
+
+1. A user registers with their details.
+2. The password is hashed using BCrypt.
+3. The user logs in with their credentials.
+4. The service validates the credentials.
+5. A JWT access token is generated.
+6. The client sends the token in subsequent authenticated requests.
+7. Spring Security validates the token and checks the user's role.
+
+JWT expiration is configured for 3600 seconds (one hour).
+
+## 11. API Documentation
+
+Swagger UI is available at:
+
+http://localhost:8080/swagger-ui/index.html
+
+OpenAPI documentation is available at:
+
+http://localhost:8080/v3/api-docs
+
+## 12. Testing
+
+Run the complete test suite:
+
+```powershell
+.\mvnw.cmd clean verify
+```
+
+Authentication API scenarios have been manually tested using Postman, including:
+
+- Successful registration
+- Duplicate email registration
+- Successful login
+- Incorrect password
+- Unknown email
+- Access without a JWT
+- Access with a valid JWT
+- Access with an invalid JWT
+- Invalid registration input
+
+## 13. Continuous Integration
+
+GitHub Actions is configured to:
+
+- Build the application using Java 21.
+- Start a PostgreSQL service for CI testing.
+- Execute Maven verification.
+- Run on pull requests targeting `main` and pushes to configured branches.
+
+## 14. Security Considerations
+
+- Passwords are stored using BCrypt hashing.
+- JWT secrets are supplied through environment variables.
+- Database credentials are not committed to source control.
+- Protected endpoints require valid JWT authentication.
+- Role-based authorization is enforced through Spring Security.
+- The application uses stateless session management.
+
+## 15. Repository
+
+GitHub repository:
+
+https://github.com/FixForward/fixforward-identity-service
+
+---
+
+**FixForward — Identity Service**
+
+Part of the FixForward microservices platform.
