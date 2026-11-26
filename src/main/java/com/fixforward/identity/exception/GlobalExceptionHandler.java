@@ -67,5 +67,16 @@ public ResponseEntity<ErrorResponse> handleDuplicateEmail(
         return ResponseEntity.status(status).body(response);
     }
 
+    @ExceptionHandler(InvalidCredentialsException.class)
+public ResponseEntity<ErrorResponse> handleInvalidCredentials(
+        InvalidCredentialsException ex,
+        HttpServletRequest request) {
+
+    return buildResponse(
+            HttpStatus.UNAUTHORIZED,
+            ex.getMessage(),
+            request
+    );
+}
     
 }
