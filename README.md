@@ -334,11 +334,9 @@ Generate an RSA key pair locally (do not commit either file):
 ```powershell
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out oauth2-private.pem
 openssl pkey -in oauth2-private.pem -pubout -out oauth2-public.pem
-[Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path .\oauth2-private.pem)))
-[Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path .\oauth2-public.pem)))
 ```
 
-The values above encode PEM files, whereas the service expects Base64-encoded DER. Convert PEM to DER first:
+The service expects Base64-encoded DER. Convert PEM to DER:
 
 ```powershell
 openssl pkcs8 -topk8 -nocrypt -in oauth2-private.pem -outform DER -out oauth2-private.der
