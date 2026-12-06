@@ -153,7 +153,7 @@ The Docker image can be built with:
 docker build -t fixforward-identity-service:local .
 ```
 
-The container listens on port 8080.
+The container listens on port 8081.
 
 When running the container, configure:
 
@@ -172,7 +172,7 @@ For PostgreSQL running on the Windows host, Docker Desktop can use `host.docker.
 Base URL:
 
 ```text
-http://localhost:8080/api/v1/identity
+http://localhost:8081/api/v1/identity
 ```
 
 | Method | Endpoint | Description |
@@ -248,11 +248,11 @@ JWT expiration is configured for 3600 seconds (one hour).
 
 Swagger UI is available at:
 
-http://localhost:8080/swagger-ui/index.html
+http://localhost:8081/swagger-ui/index.html
 
 OpenAPI documentation is available at:
 
-http://localhost:8080/v3/api-docs
+http://localhost:8081/v3/api-docs
 
 ## 12. Testing
 
