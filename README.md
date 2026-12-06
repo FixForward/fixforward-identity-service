@@ -141,11 +141,7 @@ Start the application:
 .\mvnw.cmd spring-boot:run
 ```
 
-The service starts at:
-
-```text
-http://localhost:8080
-```
+The service starts at `http://localhost:8081` by default (override with `SERVER_PORT`).
 
 ## 8. Docker Deployment
 
@@ -307,3 +303,30 @@ https://github.com/FixForward/fixforward-identity-service
 **FixForward — Identity Service**
 
 Part of the FixForward microservices platform.
+
+
+## 16. OAuth2 service-to-service authentication
+
+Identity Service also acts as the OAuth2 Authorization Server for internal machine clients. The Matching Service client uses the standard client-credentials grant and is restricted to the `matching.read` scope.
+
+Token endpoint:
+```http
+POST /oauth2/token
+Authorization: Basic base64(MATCHING_OAUTH2_CLIENT_ID:MATCHING_OAUTH2_CLIENT_SECRET)
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=client_credentials&scope=matching.read
+```
+
+The authorization server issues short-lived RS256 JWT access tokens (five minutes) with the configured issuer, audience, client identity and scope. The public signing key is published at `/oauth2/jwks`. Customer login tokens remain on the existing HS256 flow and are not service credentials.
+
+Configure these environment variables from a secure secret store:
+- `OAUTH2_ISSUER`
+- `OAUTH2_AUDIENCE`
+- `MATCHING_OAUTH2_CLIENT_ID`
+- `MATCHING_OAUTH2_CLIENT_SECRET`
+- `OAUTH2_RSA_PUBLIC_KEY_BASE64` (X.509 SubjectPublicKeyInfo DER)
+- `OAUTH2_RSA_PRIVATE_KEY_BASE64` (PKCS#8 DER)
+- `OAUTH2_SIGNING_KEY_ID`
+
+Never commit generated private keys or client secrets. Rotate the RSA key by publishing the replacement public key and coordinating resource-server trust before switching the signing key.
