@@ -24,6 +24,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
+import org.springframework.security.oauth2.server.authorization.client.InMemoryRegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.config.annotation.web.configurers.OAuth2AuthorizationServerConfigurer;
@@ -58,6 +59,10 @@ public class OAuth2AuthorizationServerConfig {
             PasswordEncoder passwordEncoder,
             @Value("${fixforward.oauth2.matching.client-id}") String clientId,
             @Value("${fixforward.oauth2.matching.client-secret}") String clientSecret) {
+
+        if (clientId.isBlank() || clientSecret.isBlank()) {
+            throw new IllegalStateException("Matching OAuth2 client ID and secret must be configured");
+        }
 
         RegisteredClient matchingClient = RegisteredClient.withId(UUID.randomUUID().toString())
                 .clientId(clientId)
