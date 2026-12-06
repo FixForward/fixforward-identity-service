@@ -99,6 +99,11 @@ public class OAuth2AuthorizationServerConfig {
         RSAPrivateKey privateKey = (RSAPrivateKey) keyFactory.generatePrivate(
                 new PKCS8EncodedKeySpec(Base64.getDecoder().decode(privateKeyBase64)));
 
+        if (publicKey.getModulus().bitLength() < 2048
+                || privateKey.getModulus().bitLength() < 2048) {
+            throw new IllegalArgumentException("OAuth2 RSA signing key must be at least 2048 bits");
+        }
+
         RSAKey rsaKey = new RSAKey.Builder(publicKey)
                 .privateKey(privateKey)
                 .keyID(keyId)
