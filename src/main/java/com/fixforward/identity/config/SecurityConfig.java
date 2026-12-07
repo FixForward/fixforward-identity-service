@@ -48,7 +48,10 @@ public class SecurityConfig {
                     "/actuator/health",
                     "/swagger-ui.html",
                     "/swagger-ui/**",
-                    "/v3/api-docs/**"
+                    "/v3/api-docs/**",
+                    "/oauth2/token",
+                    "/oauth2/jwks",
+                    "/.well-known/**"
                     ).permitAll()
 
                 .requestMatchers("/api/v1/identity/admin/**")
