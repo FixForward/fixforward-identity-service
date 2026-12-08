@@ -1,0 +1,430 @@
+{
+  "info": {
+    "name": "FixForward Identity Service — K1 API Tests",
+    "description": "Synthetic local API tests for customer registration, login, JWT access and role enforcement. Never use production credentials or real customer data.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "testEmail",
+      "value": ""
+    },
+    {
+      "key": "testPassword",
+      "value": "FixForward-Test-123!"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "matchingClientId",
+      "value": "ci-matching-client"
+    },
+    {
+      "key": "matchingClientSecret",
+      "value": "ci-only-synthetic-secret"
+    },
+    {
+      "key": "machineAccessToken",
+      "value": ""
+    },
+    {
+      "key": "machineKeyId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Register customer",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set('testEmail', pm.variables.replaceIn('k1-{{$guid}}@example.test'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('registration returns 201', () => pm.response.to.have.status(201));",
+              "pm.test('customer role assigned', () => pm.expect(pm.response.json().role).to.eql('CUSTOMER'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"fullName\":\"K1 Test Customer\",\"email\":\"{{testEmail}}\",\"password\":\"{{testPassword}}\",\"phoneNumber\":\"9876543210\"}"
+        },
+        "url": "{{baseUrl}}/api/v1/identity/register"
+      }
+    },
+    {
+      "name": "Reject duplicate email",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('duplicate email returns 409', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"fullName\":\"K1 Test Customer\",\"email\":\"{{testEmail}}\",\"password\":\"{{testPassword}}\",\"phoneNumber\":\"9876543210\"}"
+        },
+        "url": "{{baseUrl}}/api/v1/identity/register"
+      }
+    },
+    {
+      "name": "Login customer",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('login returns 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.expect(body.accessToken).to.be.a('string').and.not.empty;",
+              "pm.environment.set('accessToken', body.accessToken);",
+              "pm.expect(body.tokenType).to.eql('Bearer');"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"{{testEmail}}\",\"password\":\"{{testPassword}}\"}"
+        },
+        "url": "{{baseUrl}}/api/v1/identity/login"
+      }
+    },
+    {
+      "name": "Reject invalid password",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('invalid credentials return 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"{{testEmail}}\",\"password\":\"Wrong-Password-123\"}"
+        },
+        "url": "{{baseUrl}}/api/v1/identity/login"
+      }
+    },
+    {
+      "name": "Get authenticated customer profile",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('profile returns 200', () => pm.response.to.have.status(200));",
+              "pm.test('profile email matches test customer', () => pm.expect(pm.response.json().email).to.eql(pm.environment.get('testEmail')));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/api/v1/identity/customer/me"
+      }
+    },
+    {
+      "name": "Reject customer token on provider route",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('customer cannot access provider route', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/api/v1/identity/provider/me"
+      }
+    },
+    {
+      "name": "Reject request without token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('missing token returns 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "{{baseUrl}}/api/v1/identity/customer/me"
+      }
+    },
+    {
+      "name": "Reject invalid token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('invalid token returns 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer invalid.synthetic.token"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "{{baseUrl}}/api/v1/identity/customer/me"
+      }
+    },
+    {
+      "name": "Health",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('health returns 200', () => pm.response.to.have.status(200));",
+              "pm.expect(pm.response.json().status).to.eql('UP');"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/identity/health"
+      }
+    },
+    {
+      "name": "Issue Matching client-credentials token (RS256)",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{matchingClientId}}",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{matchingClientSecret}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "grant_type",
+              "value": "client_credentials",
+              "type": "text"
+            },
+            {
+              "key": "scope",
+              "value": "matching.read",
+              "type": "text"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/oauth2/token"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('client credentials token returns 200', () => pm.response.to.have.status(200));",
+              "const token = pm.response.json().access_token;",
+              "pm.expect(token).to.be.a('string').and.not.empty;",
+              "const decode = (part) => JSON.parse(require('atob')(part.replace(/-/g, '+').replace(/_/g, '/')));",
+              "const header = decode(token.split('.')[0]);",
+              "const claims = decode(token.split('.')[1]);",
+              "pm.test('machine token is RS256 and has a key id', () => { pm.expect(header.alg).to.eql('RS256'); pm.expect(header.kid).to.be.a('string').and.not.empty; });",
+              "pm.test('machine token has expected issuer, audience and least-privilege scope', () => { pm.expect(claims.iss).to.eql(pm.variables.get('baseUrl')); pm.expect(claims.aud).to.include('fixforward-api'); pm.expect(claims.client_id).to.eql(pm.variables.get('matchingClientId')); const grantedScopes = Array.isArray(claims.scope) ? claims.scope.join(' ') : claims.scope; pm.expect(grantedScopes).to.eql('matching.read'); });",
+              "pm.environment.set('machineAccessToken', token);",
+              "pm.environment.set('machineKeyId', header.kid);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Publish matching public signing key through JWKS",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/oauth2/jwks"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('JWKS endpoint returns 200', () => pm.response.to.have.status(200));",
+              "const keys = pm.response.json().keys || [];",
+              "pm.test('JWKS publishes the RS256 signing key used by the token', () => pm.expect(keys.some(k => k.kid === pm.variables.get('machineKeyId') && k.kty === 'RSA')).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject ungranted OAuth2 scope",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{matchingClientId}}",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{matchingClientSecret}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "grant_type",
+              "value": "client_credentials",
+              "type": "text"
+            },
+            {
+              "key": "scope",
+              "value": "admin.write",
+              "type": "text"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/oauth2/token"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('ungranted scope is rejected', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
