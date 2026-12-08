@@ -22,7 +22,7 @@ class OAuth2AuthorizationServerConfigTest {
     @Test
     void registersMatchingClientWithOnlyMatchingReadScopeAndShortLivedTokens() {
         var repository = configuration.registeredClientRepository(
-                passwordEncoder, "matching-service", "a-long-test-secret");
+                passwordEncoder, "matching-service", "a-long-test-secret", "", "");
 
         RegisteredClient client = repository.findByClientId("matching-service");
 
@@ -38,9 +38,29 @@ class OAuth2AuthorizationServerConfigTest {
     }
 
     @Test
+    void registersDedicatedQuotationClientWithOnlyMatchingReadScope() {
+        var repository = configuration.registeredClientRepository(
+                passwordEncoder, "matching-service", "matching-secret",
+                "quotation-service", "quotation-secret");
+
+        RegisteredClient client = repository.findByClientId("quotation-service");
+        assertTrue(client.getAuthorizationGrantTypes().contains(AuthorizationGrantType.CLIENT_CREDENTIALS));
+        assertEquals(java.util.Set.of("matching.read"), client.getScopes());
+        assertTrue(passwordEncoder.matches("quotation-secret", client.getClientSecret()));
+    }
+
+    @Test
+    void rejectsPartiallyConfiguredQuotationCredentials() {
+        assertThrows(IllegalStateException.class, () ->
+                configuration.registeredClientRepository(
+                        passwordEncoder, "matching-service", "matching-secret",
+                        "quotation-service", ""));
+    }
+
+    @Test
     void rejectsMissingMatchingClientCredentials() {
         assertThrows(IllegalStateException.class, () ->
                 configuration.registeredClientRepository(
-                        passwordEncoder, "matching-service", " "));
+                        passwordEncoder, "matching-service", " ", "", ""));
     }
 }
