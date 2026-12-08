@@ -346,3 +346,6 @@ openssl pkey -pubin -in oauth2-public.pem -pubout -outform DER -out oauth2-publi
 ```
 
 Never commit generated private keys or client secrets. Rotate the RSA key by publishing the replacement public key and coordinating resource-server trust before switching the signing key.
+
+
+For Repair Request and Matching internal endpoints, configure `OAUTH2_AUDIENCE=fixforward-internal-services`. The Quotation Service client is registered separately with only `matching.read`; configure `QUOTATION_OAUTH2_CLIENT_ID` and `QUOTATION_OAUTH2_CLIENT_SECRET` independently from Matching Service credentials. Do not commit these values.
