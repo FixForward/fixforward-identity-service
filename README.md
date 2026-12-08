@@ -375,3 +375,7 @@ Run it with the same required database, RSA JWT and OAuth2 client environment va
 
 Production deployment, image publishing and rollout are intentionally outside this repository task.
 
+
+## Dedicated Quotation Service OAuth2 client
+
+The Quotation Service machine client is registered separately from the Matching Service client and is restricted to the `matching.read` scope. Configure `QUOTATION_OAUTH2_CLIENT_ID` and `QUOTATION_OAUTH2_CLIENT_SECRET` independently using a secure secret store; do not reuse Matching credentials or commit either value. For Repair Request and Matching internal APIs, configure `OAUTH2_AUDIENCE=fixforward-internal-services` consistently across Identity Service token issuance and the consuming resource servers.
