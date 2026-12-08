@@ -374,3 +374,8 @@ docker build -t fixforward-identity-service:local .
 Run it with the same required database, RSA JWT and OAuth2 client environment variables documented below. The application listens on port 8080 by default; override it with `SERVER_PORT` if needed. The Dockerfile uses a non-root runtime user.
 
 Production deployment, image publishing and rollout are intentionally outside this repository task.
+
+
+### Quotation Service machine client
+
+Identity Service supports a dedicated Quotation Service client-credentials identity. Configure `QUOTATION_OAUTH2_CLIENT_ID` and `QUOTATION_OAUTH2_CLIENT_SECRET` as separate secrets from the Matching Service credentials. The client is granted only the `matching.read` scope required to read the authoritative Repair Request snapshot and Matching provider-eligibility result. It receives short-lived RS256 tokens for the configured internal-services audience. Do not reuse the Matching Service client credentials.
