@@ -1,15 +1,10 @@
-
 name: Identity Service CI
 
 on:
   pull_request:
-    branches:
-      - main
+    branches: [main]
   push:
-    branches:
-      - main
-      - "feature/**"
-      - "bugfix/**"
+    branches: [main, "feature/**", "bugfix/**"]
 
 permissions:
   contents: read
@@ -18,7 +13,6 @@ jobs:
   build:
     name: Build and Test
     runs-on: ubuntu-latest
-
     services:
       postgres:
         image: postgres:17
@@ -33,22 +27,18 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
-
     env:
       DB_USERNAME: fixforward_identity_user
       DB_PASSWORD: ci_test_password
-
     steps:
       - name: Checkout source code
         uses: actions/checkout@v4
-
       - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
           cache: maven
-
       - name: Generate ephemeral RSA keys for CI
         shell: bash
         run: |
@@ -61,11 +51,13 @@ jobs:
           OAUTH2_RSA_PUBLIC_KEY_BASE64="$JWT_PUBLIC_KEY"
           MATCHING_OAUTH2_CLIENT_SECRET="ci-only-synthetic-secret"
           QUOTATION_OAUTH2_CLIENT_SECRET="ci-only-quotation-secret"
+          BOOKING_OAUTH2_CLIENT_SECRET="ci-only-booking-secret"
           RABBITMQ_PASSWORD="ci-only-synthetic-password"
           echo "::add-mask::$JWT_PRIVATE_KEY"
           echo "::add-mask::$JWT_PUBLIC_KEY"
           echo "::add-mask::$MATCHING_OAUTH2_CLIENT_SECRET"
           echo "::add-mask::$QUOTATION_OAUTH2_CLIENT_SECRET"
+          echo "::add-mask::$BOOKING_OAUTH2_CLIENT_SECRET"
           echo "::add-mask::$RABBITMQ_PASSWORD"
           echo "JWT_PRIVATE_KEY=$JWT_PRIVATE_KEY" >> "$GITHUB_ENV"
           echo "JWT_PUBLIC_KEY=$JWT_PUBLIC_KEY" >> "$GITHUB_ENV"
@@ -75,18 +67,16 @@ jobs:
           echo "MATCHING_OAUTH2_CLIENT_SECRET=$MATCHING_OAUTH2_CLIENT_SECRET" >> "$GITHUB_ENV"
           echo "QUOTATION_OAUTH2_CLIENT_ID=ci-quotation-client" >> "$GITHUB_ENV"
           echo "QUOTATION_OAUTH2_CLIENT_SECRET=$QUOTATION_OAUTH2_CLIENT_SECRET" >> "$GITHUB_ENV"
+          echo "BOOKING_OAUTH2_CLIENT_ID=ci-booking-client" >> "$GITHUB_ENV"
+          echo "BOOKING_OAUTH2_CLIENT_SECRET=$BOOKING_OAUTH2_CLIENT_SECRET" >> "$GITHUB_ENV"
           echo "RABBITMQ_PASSWORD=$RABBITMQ_PASSWORD" >> "$GITHUB_ENV"
           echo "::add-mask::K1-CI-Synthetic-Password-123!"
-
       - name: Run Maven verification
         run: ./mvnw --batch-mode --no-transfer-progress clean verify
-
       - name: Build Docker image
         run: docker build --pull -t fixforward-identity-service:ci .
-
       - name: Install Newman
         run: npm install --global newman@6.2.1
-
       - name: Start Identity Service for API regression tests
         shell: bash
         env:
@@ -108,19 +98,35 @@ jobs:
           done
           cat "$RUNNER_TEMP/identity-service.log"
           exit 1
+      - name: Verify Booking Service OAuth2 scope isolation
+        shell: bash
+        env:
+          OAUTH2_ISSUER: http://localhost:8080
+          MATCHING_OAUTH2_CLIENT_ID: ci-matching-client
+          MATCHING_OAUTH2_CLIENT_SECRET: ci-only-synthetic-secret
+          BOOKING_OAUTH2_CLIENT_ID: ci-booking-client
+          BOOKING_OAUTH2_CLIENT_SECRET: ci-only-booking-secret
+        run: |
+          booking_response="$(curl --fail --silent --show-error \
+            --user "$BOOKING_OAUTH2_CLIENT_ID:$BOOKING_OAUTH2_CLIENT_SECRET" \
+            --data-urlencode "grant_type=client_credentials" \
+            --data-urlencode "scope=quotation.accepted.read" \
+            "$OAUTH2_ISSUER/oauth2/token")"
+          booking_scope="$(jq -r '.scope' <<< "$booking_response")"
+          test "$booking_scope" = "quotation.accepted.read"
 
+          matching_status="$(curl --silent --output "$RUNNER_TEMP/matching-scope-response.json" \
+            --write-out '%{http_code}' \
+            --user "$MATCHING_OAUTH2_CLIENT_ID:$MATCHING_OAUTH2_CLIENT_SECRET" \
+            --data-urlencode "grant_type=client_credentials" \
+            --data-urlencode "scope=quotation.accepted.read" \
+            "$OAUTH2_ISSUER/oauth2/token")"
+          test "$matching_status" = "400"
       - name: Run Postman API regression suite (Newman)
         env:
           TEST_PASSWORD: K1-CI-Synthetic-Password-123!
         run: |
-          newman run postman/Identity-Service-K1.postman_collection.json \
-            --environment postman/Identity-Service-K1.postman_environment.json \
-            --env-var "baseUrl=http://localhost:8080" \
-            --env-var "testPassword=$TEST_PASSWORD" \
-            --env-var "matchingClientId=ci-matching-client" \
-            --env-var "matchingClientSecret=ci-only-synthetic-secret" \
-            --reporters cli
-
+          newman run postman/Identity-Service-K1.postman_collection.json             --environment postman/Identity-Service-K1.postman_environment.json             --env-var "baseUrl=http://localhost:8080"             --env-var "testPassword=$TEST_PASSWORD"             --env-var "matchingClientId=ci-matching-client"             --env-var "matchingClientSecret=ci-only-synthetic-secret"             --reporters cli
       - name: Stop Identity Service
         if: always()
         run: |
