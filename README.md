@@ -141,7 +141,7 @@ Start the application:
 .\mvnw.cmd spring-boot:run
 ```
 
-The service starts at `http://localhost:8081` by default (override with `SERVER_PORT`).
+The service starts at `http://localhost:8080` by default (override with `SERVER_PORT`).
 
 ## 8. Docker Deployment
 
@@ -153,7 +153,7 @@ The Docker image can be built with:
 docker build -t fixforward-identity-service:local .
 ```
 
-The container listens on port 8081.
+The container listens on port 8080.
 
 When running the container, configure:
 
@@ -172,7 +172,7 @@ For PostgreSQL running on the Windows host, Docker Desktop can use `host.docker.
 Base URL:
 
 ```text
-http://localhost:8081/api/v1/identity
+http://localhost:8080/api/v1/identity
 ```
 
 | Method | Endpoint | Description |
@@ -248,11 +248,11 @@ JWT expiration is configured for 3600 seconds (one hour).
 
 Swagger UI is available at:
 
-http://localhost:8081/swagger-ui/index.html
+http://localhost:8080/swagger-ui/index.html
 
 OpenAPI documentation is available at:
 
-http://localhost:8081/v3/api-docs
+http://localhost:8080/v3/api-docs
 
 ## 12. Testing
 
@@ -346,3 +346,31 @@ openssl pkey -pubin -in oauth2-public.pem -pubout -outform DER -out oauth2-publi
 ```
 
 Never commit generated private keys or client secrets. Rotate the RSA key by publishing the replacement public key and coordinating resource-server trust before switching the signing key.
+
+
+## K1 API regression collection
+
+Import these files into Postman:
+- `postman/Identity-Service-K1.postman_collection.json`
+- `postman/Identity-Service-K1.postman_environment.json`
+
+Select the local environment and provide a disposable test password in the `testPassword` secret variable. The collection creates a unique synthetic email address, registers the customer, tests duplicate registration, logs in, saves the access token, checks the customer profile, verifies provider-role denial, and checks missing/invalid token handling.
+
+Run with Newman after starting the local Identity Service:
+
+```bash
+newman run postman/Identity-Service-K1.postman_collection.json \
+  -e postman/Identity-Service-K1.postman_environment.json
+```
+
+## Local container build (not production deployment)
+
+Build the image:
+
+```bash
+docker build -t fixforward-identity-service:local .
+```
+
+Run it with the same required database, RSA JWT and OAuth2 client environment variables documented below. The application listens on port 8080 by default; override it with `SERVER_PORT` if needed. The Dockerfile uses a non-root runtime user.
+
+Production deployment, image publishing and rollout are intentionally outside this repository task.
