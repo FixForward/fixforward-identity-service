@@ -98,6 +98,30 @@ jobs:
           done
           cat "$RUNNER_TEMP/identity-service.log"
           exit 1
+      - name: Verify Booking Service OAuth2 scope isolation
+        shell: bash
+        env:
+          OAUTH2_ISSUER: http://localhost:8080
+          MATCHING_OAUTH2_CLIENT_ID: ci-matching-client
+          MATCHING_OAUTH2_CLIENT_SECRET: ci-only-synthetic-secret
+          BOOKING_OAUTH2_CLIENT_ID: ci-booking-client
+          BOOKING_OAUTH2_CLIENT_SECRET: ci-only-booking-secret
+        run: |
+          booking_response="$(curl --fail --silent --show-error \
+            --user "$BOOKING_OAUTH2_CLIENT_ID:$BOOKING_OAUTH2_CLIENT_SECRET" \
+            --data-urlencode "grant_type=client_credentials" \
+            --data-urlencode "scope=quotation.accepted.read" \
+            "$OAUTH2_ISSUER/oauth2/token")"
+          booking_scope="$(jq -r '.scope' <<< "$booking_response")"
+          test "$booking_scope" = "quotation.accepted.read"
+
+          matching_status="$(curl --silent --output "$RUNNER_TEMP/matching-scope-response.json" \
+            --write-out '%{http_code}' \
+            --user "$MATCHING_OAUTH2_CLIENT_ID:$MATCHING_OAUTH2_CLIENT_SECRET" \
+            --data-urlencode "grant_type=client_credentials" \
+            --data-urlencode "scope=quotation.accepted.read" \
+            "$OAUTH2_ISSUER/oauth2/token")"
+          test "$matching_status" = "400"
       - name: Run Postman API regression suite (Newman)
         env:
           TEST_PASSWORD: K1-CI-Synthetic-Password-123!
