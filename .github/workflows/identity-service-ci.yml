@@ -54,7 +54,7 @@ jobs:
         shell: bash
         run: |
           openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$RUNNER_TEMP/identity-ci-private.pem"
-          openssl pkey -in "$RUNNER_TEMP/identity-ci-private.pem" -outform DER -out "$RUNNER_TEMP/identity-ci-private.der"
+          openssl pkcs8 -topk8 -nocrypt -in "$RUNNER_TEMP/identity-ci-private.pem" -outform DER -out "$RUNNER_TEMP/identity-ci-private.der"
           openssl pkey -in "$RUNNER_TEMP/identity-ci-private.pem" -pubout -outform DER -out "$RUNNER_TEMP/identity-ci-public.der"
           echo "JWT_PRIVATE_KEY=$(base64 -w0 "$RUNNER_TEMP/identity-ci-private.der")" >> "$GITHUB_ENV"
           echo "JWT_PUBLIC_KEY=$(base64 -w0 "$RUNNER_TEMP/identity-ci-public.der")" >> "$GITHUB_ENV"
