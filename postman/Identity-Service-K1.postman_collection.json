@@ -340,7 +340,7 @@
               "pm.test('client credentials token returns 200', () => pm.response.to.have.status(200));",
               "const token = pm.response.json().access_token;",
               "pm.expect(token).to.be.a('string').and.not.empty;",
-              "const decode = (part) => JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/')));",
+              "const decode = (part) => JSON.parse(require('atob')(part.replace(/-/g, '+').replace(/_/g, '/')));",
               "const header = decode(token.split('.')[0]);",
               "const claims = decode(token.split('.')[1]);",
               "pm.test('machine token is RS256 and has a key id', () => { pm.expect(header.alg).to.eql('RS256'); pm.expect(header.kid).to.be.a('string').and.not.empty; });",
