@@ -20,6 +20,22 @@
     {
       "key": "accessToken",
       "value": ""
+    },
+    {
+      "key": "matchingClientId",
+      "value": "ci-matching-client"
+    },
+    {
+      "key": "matchingClientSecret",
+      "value": "ci-only-synthetic-secret"
+    },
+    {
+      "key": "machineAccessToken",
+      "value": ""
+    },
+    {
+      "key": "machineKeyId",
+      "value": ""
     }
   ],
   "item": [
@@ -272,6 +288,143 @@
         "method": "GET",
         "url": "{{baseUrl}}/api/v1/identity/health"
       }
+    },
+    {
+      "name": "Issue Matching client-credentials token (RS256)",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{matchingClientId}}",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{matchingClientSecret}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "grant_type",
+              "value": "client_credentials",
+              "type": "text"
+            },
+            {
+              "key": "scope",
+              "value": "matching.read",
+              "type": "text"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/oauth2/token"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('client credentials token returns 200', () => pm.response.to.have.status(200));",
+              "const token = pm.response.json().access_token;",
+              "pm.expect(token).to.be.a('string').and.not.empty;",
+              "const decode = (part) => JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/')));",
+              "const header = decode(token.split('.')[0]);",
+              "const claims = decode(token.split('.')[1]);",
+              "pm.test('machine token is RS256 and has a key id', () => { pm.expect(header.alg).to.eql('RS256'); pm.expect(header.kid).to.be.a('string').and.not.empty; });",
+              "pm.test('machine token has expected issuer, audience and least-privilege scope', () => { pm.expect(claims.iss).to.eql(pm.environment.get('baseUrl')); pm.expect(claims.aud).to.include('fixforward-api'); pm.expect(claims.client_id).to.eql(pm.environment.get('matchingClientId')); pm.expect(claims.scope).to.eql('matching.read'); });",
+              "pm.environment.set('machineAccessToken', token);",
+              "pm.environment.set('machineKeyId', header.kid);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Publish matching public signing key through JWKS",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/oauth2/jwks"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('JWKS endpoint returns 200', () => pm.response.to.have.status(200));",
+              "const keys = pm.response.json().keys || [];",
+              "pm.test('JWKS publishes the RS256 signing key used by the token', () => pm.expect(keys.some(k => k.kid === pm.environment.get('machineKeyId') && k.kty === 'RSA' && k.use === 'sig')).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject ungranted OAuth2 scope",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{matchingClientId}}",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{matchingClientSecret}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "grant_type",
+              "value": "client_credentials",
+              "type": "text"
+            },
+            {
+              "key": "scope",
+              "value": "admin.write",
+              "type": "text"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/oauth2/token"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('ungranted scope is rejected', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
     }
   ]
 }
