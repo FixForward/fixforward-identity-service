@@ -99,12 +99,12 @@ jobs:
         env:
           TEST_PASSWORD: K1-CI-Synthetic-Password-123!
         run: |
-          newman run postman/Identity-Service-K1.postman_collection.json \\
-            --environment postman/Identity-Service-K1.postman_environment.json \\
-            --env-var "baseUrl=http://localhost:8080" \\
-            --env-var "testPassword=$TEST_PASSWORD" \\
-            --env-var "matchingClientId=ci-matching-client" \\
-            --env-var "matchingClientSecret=ci-only-synthetic-secret" \\
+          newman run postman/Identity-Service-K1.postman_collection.json \
+            --environment postman/Identity-Service-K1.postman_environment.json \
+            --env-var "baseUrl=http://localhost:8080" \
+            --env-var "testPassword=$TEST_PASSWORD" \
+            --env-var "matchingClientId=ci-matching-client" \
+            --env-var "matchingClientSecret=ci-only-synthetic-secret" \
             --reporters cli
 
       - name: Stop Identity Service
