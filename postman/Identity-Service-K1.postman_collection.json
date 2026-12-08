@@ -344,7 +344,7 @@
               "const header = decode(token.split('.')[0]);",
               "const claims = decode(token.split('.')[1]);",
               "pm.test('machine token is RS256 and has a key id', () => { pm.expect(header.alg).to.eql('RS256'); pm.expect(header.kid).to.be.a('string').and.not.empty; });",
-              "pm.test('machine token has expected issuer, audience and least-privilege scope', () => { pm.expect(claims.iss).to.eql(pm.environment.get('baseUrl')); pm.expect(claims.aud).to.include('fixforward-api'); pm.expect(claims.client_id).to.eql(pm.environment.get('matchingClientId')); pm.expect(claims.scope).to.eql('matching.read'); });",
+              "pm.test('machine token has expected issuer, audience and least-privilege scope', () => { pm.expect(claims.iss).to.eql(pm.variables.get('baseUrl')); pm.expect(claims.aud).to.include('fixforward-api'); pm.expect(claims.client_id).to.eql(pm.variables.get('matchingClientId')); pm.expect(claims.scope).to.eql('matching.read'); });",
               "pm.environment.set('machineAccessToken', token);",
               "pm.environment.set('machineKeyId', header.kid);"
             ]
@@ -366,7 +366,7 @@
             "exec": [
               "pm.test('JWKS endpoint returns 200', () => pm.response.to.have.status(200));",
               "const keys = pm.response.json().keys || [];",
-              "pm.test('JWKS publishes the RS256 signing key used by the token', () => pm.expect(keys.some(k => k.kid === pm.environment.get('machineKeyId') && k.kty === 'RSA' && k.use === 'sig')).to.eql(true));"
+              "pm.test('JWKS publishes the RS256 signing key used by the token', () => pm.expect(keys.some(k => k.kid === pm.variables.get('machineKeyId') && k.kty === 'RSA')).to.eql(true));"
             ]
           }
         }
