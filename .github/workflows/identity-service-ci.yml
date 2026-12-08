@@ -52,3 +52,6 @@ jobs:
 
       - name: Run Maven verification
         run: ./mvnw --batch-mode --no-transfer-progress clean verify
+
+      - name: Build Docker image
+        run: docker build --pull -t fixforward-identity-service:ci .
