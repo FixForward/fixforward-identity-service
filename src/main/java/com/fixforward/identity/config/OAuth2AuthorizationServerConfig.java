@@ -61,7 +61,9 @@ public class OAuth2AuthorizationServerConfig {
     RegisteredClientRepository registeredClientRepository(
             PasswordEncoder passwordEncoder,
             @Value("${fixforward.oauth2.matching.client-id}") String clientId,
-            @Value("${fixforward.oauth2.matching.client-secret}") String clientSecret) {
+            @Value("${fixforward.oauth2.matching.client-secret}") String clientSecret,
+            @Value("${fixforward.oauth2.quotation.client-id:}") String quotationClientId,
+            @Value("${fixforward.oauth2.quotation.client-secret:}") String quotationClientSecret) {
 
         if (clientId.isBlank() || clientSecret.isBlank()) {
             throw new IllegalStateException("Matching OAuth2 client ID and secret must be configured");
@@ -79,7 +81,27 @@ public class OAuth2AuthorizationServerConfig {
                         .build())
                 .build();
 
-        return new InMemoryRegisteredClientRepository(matchingClient);
+        if ((quotationClientId == null || quotationClientId.isBlank())
+                != (quotationClientSecret == null || quotationClientSecret.isBlank())) {
+            throw new IllegalStateException("Quotation OAuth2 client ID and secret must be configured together");
+        }
+        if (quotationClientId == null || quotationClientId.isBlank()) {
+            return new InMemoryRegisteredClientRepository(matchingClient);
+        }
+
+        RegisteredClient quotationClient = RegisteredClient.withId(UUID.randomUUID().toString())
+                .clientId(quotationClientId)
+                .clientSecret(passwordEncoder.encode(quotationClientSecret))
+                .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
+                .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
+                .scope("matching.read")
+                .clientSettings(ClientSettings.builder().requireAuthorizationConsent(false).build())
+                .tokenSettings(TokenSettings.builder()
+                        .accessTokenTimeToLive(Duration.ofMinutes(5))
+                        .build())
+                .build();
+
+        return new InMemoryRegisteredClientRepository(matchingClient, quotationClient);
     }
 
     @Bean
