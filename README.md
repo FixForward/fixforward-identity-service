@@ -379,3 +379,7 @@ Production deployment, image publishing and rollout are intentionally outside th
 ## Dedicated Quotation Service OAuth2 client
 
 The Quotation Service machine client is registered separately from the Matching Service client and is restricted to the `matching.read` scope. Configure `QUOTATION_OAUTH2_CLIENT_ID` and `QUOTATION_OAUTH2_CLIENT_SECRET` independently using a secure secret store; do not reuse Matching credentials or commit either value. For Repair Request and Matching internal APIs, configure `OAUTH2_AUDIENCE=fixforward-internal-services` consistently across Identity Service token issuance and the consuming resource servers.
+
+## Dedicated Lifecycle Service OAuth2 client
+
+Lifecycle Service uses a separate client-credentials registration restricted to the `lifecycle.explanation.write` scope when calling AI Service. Configure `LIFECYCLE_OAUTH2_CLIENT_ID` and `LIFECYCLE_OAUTH2_CLIENT_SECRET` in Identity Service and Lifecycle Service from the same secure secret store. Configure `OAUTH2_AUDIENCE=fixforward-internal-services` and ensure `OAUTH2_ISSUER` matches Lifecycle Service's `IDENTITY_ISSUER`. Do not reuse customer JWTs or another machine client's credentials.
