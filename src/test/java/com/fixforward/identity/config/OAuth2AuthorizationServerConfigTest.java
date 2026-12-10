@@ -51,6 +51,18 @@ class OAuth2AuthorizationServerConfigTest {
     }
 
     @Test
+    void registersDedicatedNotificationClientWithOnlyNotificationReadScopes() {
+        var repository = configuration.registeredClientRepository(passwordEncoder,
+                "matching-service", "matching-secret", "", "", "", "", "notification-service", "notification-secret");
+        RegisteredClient client = repository.findByClientId("notification-service");
+        assertTrue(client.getAuthorizationGrantTypes().contains(AuthorizationGrantType.CLIENT_CREDENTIALS));
+        assertTrue(client.getClientAuthenticationMethods().contains(ClientAuthenticationMethod.CLIENT_SECRET_BASIC));
+        assertEquals(java.util.Set.of("notification.contact.read", "notification.recipient.read"), client.getScopes());
+        assertEquals(Duration.ofMinutes(5), client.getTokenSettings().getAccessTokenTimeToLive());
+        assertTrue(passwordEncoder.matches("notification-secret", client.getClientSecret()));
+    }
+
+    @Test
     void rejectsPartiallyConfiguredQuotationCredentials() {
         assertThrows(IllegalStateException.class, () -> configuration.registeredClientRepository(
                 passwordEncoder, "matching-service", "matching-secret", "quotation-service", "", "", "", "", ""));
@@ -62,25 +74,10 @@ class OAuth2AuthorizationServerConfigTest {
                 passwordEncoder, "matching-service", "matching-secret", "", "", "booking-service", "", "", ""));
     }
 
-
-    @Test
-    void registersDedicatedNotificationClientWithOnlyNotificationReadScopes() {
-        var repository = configuration.registeredClientRepository(passwordEncoder,
-                "matching-service", "matching-secret", "", "", "", "",
-                "notification-service", "notification-secret");
-        RegisteredClient client = repository.findByClientId("notification-service");
-        assertTrue(client.getAuthorizationGrantTypes().contains(AuthorizationGrantType.CLIENT_CREDENTIALS));
-        assertTrue(client.getClientAuthenticationMethods().contains(ClientAuthenticationMethod.CLIENT_SECRET_BASIC));
-        assertEquals(java.util.Set.of("notification.contact.read", "notification.recipient.read"), client.getScopes());
-        assertEquals(Duration.ofMinutes(5), client.getTokenSettings().getAccessTokenTimeToLive());
-        assertTrue(passwordEncoder.matches("notification-secret", client.getClientSecret()));
-    }
-
     @Test
     void rejectsPartiallyConfiguredNotificationCredentials() {
         assertThrows(IllegalStateException.class, () -> configuration.registeredClientRepository(
-                passwordEncoder, "matching-service", "matching-secret", "", "", "", "",
-                "notification-service", ""));
+                passwordEncoder, "matching-service", "matching-secret", "", "", "", "", "notification-service", ""));
     }
 
     @Test
