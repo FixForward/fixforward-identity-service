@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.fixforward.identity.dto.CustomerProfileResponse;
+import com.fixforward.identity.dto.NotificationContactResponse;
+import java.util.UUID;
 import com.fixforward.identity.dto.LoginRequest;
 import com.fixforward.identity.dto.LoginResponse;
 import com.fixforward.identity.dto.RegisterRequest;
@@ -47,6 +49,12 @@ public class IdentityController {
         LoginResponse response = userService.loginUser(request);
 
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/internal/v1/users/{userId}/notification-contact")
+    public ResponseEntity<NotificationContactResponse> getNotificationContact(
+            @org.springframework.web.bind.annotation.PathVariable UUID userId) {
+        return ResponseEntity.ok(userService.getNotificationContact(userId));
     }
 
     @GetMapping("/customer/me")
