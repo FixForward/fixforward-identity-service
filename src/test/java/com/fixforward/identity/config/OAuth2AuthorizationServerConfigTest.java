@@ -19,7 +19,7 @@ class OAuth2AuthorizationServerConfigTest {
     @Test
     void registersMatchingClientWithOnlyMatchingReadScopeAndShortLivedTokens() {
         var repository = configuration.registeredClientRepository(passwordEncoder,
-                "matching-service", "a-long-test-secret", "", "", "", "");
+                "matching-service", "a-long-test-secret", "", "", "", "", "", "");
         RegisteredClient client = repository.findByClientId("matching-service");
         assertTrue(client.getAuthorizationGrantTypes().contains(AuthorizationGrantType.CLIENT_CREDENTIALS));
         assertTrue(client.getClientAuthenticationMethods().contains(ClientAuthenticationMethod.CLIENT_SECRET_BASIC));
@@ -31,7 +31,7 @@ class OAuth2AuthorizationServerConfigTest {
     @Test
     void registersDedicatedQuotationClientWithOnlyMatchingReadScope() {
         var repository = configuration.registeredClientRepository(passwordEncoder,
-                "matching-service", "matching-secret", "quotation-service", "quotation-secret", "", "");
+                "matching-service", "matching-secret", "quotation-service", "quotation-secret", "", "", "", "");
         RegisteredClient client = repository.findByClientId("quotation-service");
         assertTrue(client.getAuthorizationGrantTypes().contains(AuthorizationGrantType.CLIENT_CREDENTIALS));
         assertEquals(java.util.Set.of("matching.read"), client.getScopes());
@@ -41,7 +41,7 @@ class OAuth2AuthorizationServerConfigTest {
     @Test
     void registersBookingClientWithOnlyAcceptedQuotationReadScope() {
         var repository = configuration.registeredClientRepository(passwordEncoder,
-                "matching-service", "matching-secret", "", "", "booking-service", "booking-secret");
+                "matching-service", "matching-secret", "", "", "booking-service", "booking-secret", "", "");
         RegisteredClient client = repository.findByClientId("booking-service");
         assertTrue(client.getAuthorizationGrantTypes().contains(AuthorizationGrantType.CLIENT_CREDENTIALS));
         assertTrue(client.getClientAuthenticationMethods().contains(ClientAuthenticationMethod.CLIENT_SECRET_BASIC));
@@ -53,18 +53,39 @@ class OAuth2AuthorizationServerConfigTest {
     @Test
     void rejectsPartiallyConfiguredQuotationCredentials() {
         assertThrows(IllegalStateException.class, () -> configuration.registeredClientRepository(
-                passwordEncoder, "matching-service", "matching-secret", "quotation-service", "", "", ""));
+                passwordEncoder, "matching-service", "matching-secret", "quotation-service", "", "", "", "", ""));
     }
 
     @Test
     void rejectsPartiallyConfiguredBookingCredentials() {
         assertThrows(IllegalStateException.class, () -> configuration.registeredClientRepository(
-                passwordEncoder, "matching-service", "matching-secret", "", "", "booking-service", ""));
+                passwordEncoder, "matching-service", "matching-secret", "", "", "booking-service", "", "", ""));
+    }
+
+
+    @Test
+    void registersDedicatedNotificationClientWithOnlyNotificationReadScopes() {
+        var repository = configuration.registeredClientRepository(passwordEncoder,
+                "matching-service", "matching-secret", "", "", "", "",
+                "notification-service", "notification-secret");
+        RegisteredClient client = repository.findByClientId("notification-service");
+        assertTrue(client.getAuthorizationGrantTypes().contains(AuthorizationGrantType.CLIENT_CREDENTIALS));
+        assertTrue(client.getClientAuthenticationMethods().contains(ClientAuthenticationMethod.CLIENT_SECRET_BASIC));
+        assertEquals(java.util.Set.of("notification.contact.read", "notification.recipient.read"), client.getScopes());
+        assertEquals(Duration.ofMinutes(5), client.getTokenSettings().getAccessTokenTimeToLive());
+        assertTrue(passwordEncoder.matches("notification-secret", client.getClientSecret()));
+    }
+
+    @Test
+    void rejectsPartiallyConfiguredNotificationCredentials() {
+        assertThrows(IllegalStateException.class, () -> configuration.registeredClientRepository(
+                passwordEncoder, "matching-service", "matching-secret", "", "", "", "",
+                "notification-service", ""));
     }
 
     @Test
     void rejectsMissingMatchingClientCredentials() {
         assertThrows(IllegalStateException.class, () -> configuration.registeredClientRepository(
-                passwordEncoder, "matching-service", " ", "", "", "", ""));
+                passwordEncoder, "matching-service", " ", "", "", "", "", "", ""));
     }
 }
