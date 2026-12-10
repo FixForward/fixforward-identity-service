@@ -54,6 +54,8 @@ public class SecurityConfig {
                     "/.well-known/**"
                     ).permitAll()
 
+                .requestMatchers("/internal/v1/users/**").hasAuthority("SCOPE_notification.contact.read")
+
                 .requestMatchers("/api/v1/identity/admin/**")
                     .hasRole("ADMIN")
 
