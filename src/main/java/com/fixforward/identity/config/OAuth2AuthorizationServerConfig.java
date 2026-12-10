@@ -129,6 +129,7 @@ public class OAuth2AuthorizationServerConfig {
                     .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
                     .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
                     .scope("notification.contact.read")
+                    .scope("notification.recipient.read")
                     .clientSettings(ClientSettings.builder().requireAuthorizationConsent(false).build())
                     .tokenSettings(TokenSettings.builder().accessTokenTimeToLive(Duration.ofMinutes(5)).build())
                     .build());
