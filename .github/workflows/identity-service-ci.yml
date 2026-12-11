@@ -12,174 +12,130 @@ permissions:
 jobs:
   build:
     name: Build and Test
-    # Organization runner fixforward-notification-runner-01 is Windows x64 and was observed Idle.
-    runs-on: [self-hosted, Windows, X64]
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: fixforward_identity_db
+          POSTGRES_USER: fixforward_identity_user
+          POSTGRES_PASSWORD: ci_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixforward_identity_user -d fixforward_identity_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     env:
-      DB_HOST: localhost
-      DB_PORT: "55432"
       DB_USERNAME: fixforward_identity_user
       DB_PASSWORD: ci_test_password
-      POSTGRES_CONTAINER: identity-ci-postgres
-
     steps:
       - name: Checkout source code
         uses: actions/checkout@v4
-
       - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
           cache: maven
-
-      - name: Set up Node.js for Newman
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-
-      - name: Verify Windows runner prerequisites
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          java -version
-          if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { throw "Docker CLI is required on the self-hosted runner." }
-          docker info
-          if ($LASTEXITCODE -ne 0) { throw "Docker daemon is unavailable. Start Docker Desktop/Engine on the runner host." }
-          if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { throw "Node.js/npm is required for Newman." }
-
-      - name: Start PostgreSQL container
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          docker rm -f $env:POSTGRES_CONTAINER 2>$null
-          docker run --detach --name $env:POSTGRES_CONTAINER --publish 55432:5432 --env POSTGRES_DB=fixforward_identity_db --env POSTGRES_USER=fixforward_identity_user --env POSTGRES_PASSWORD=ci_test_password postgres:17
-          if ($LASTEXITCODE -ne 0) { throw "Failed to start PostgreSQL container." }
-          $ready = $false
-          for ($attempt = 1; $attempt -le 30; $attempt++) {
-            docker exec $env:POSTGRES_CONTAINER pg_isready -U fixforward_identity_user -d fixforward_identity_db 2>$null
-            if ($LASTEXITCODE -eq 0) { $ready = $true; break }
-            Start-Sleep -Seconds 2
-          }
-          if (-not $ready) { docker logs $env:POSTGRES_CONTAINER; throw "PostgreSQL did not become ready within 60 seconds." }
-
       - name: Generate ephemeral RSA keys for CI
-        shell: pwsh
+        shell: bash
         run: |
-          $ErrorActionPreference = "Stop"
-          $rsa = [System.Security.Cryptography.RSA]::Create(2048)
-          try {
-            $privateKey = [Convert]::ToBase64String($rsa.ExportPkcs8PrivateKey())
-            $publicKey = [Convert]::ToBase64String($rsa.ExportSubjectPublicKeyInfo())
-          } finally { $rsa.Dispose() }
-          $matchingSecret = "ci-only-synthetic-secret"
-          $quotationSecret = "ci-only-quotation-secret"
-          $bookingSecret = "ci-only-booking-secret"
-          $rabbitPassword = "ci-only-synthetic-password"
-          @($privateKey, $publicKey, $matchingSecret, $quotationSecret, $bookingSecret, $rabbitPassword, "K1-CI-Synthetic-Password-123!") | ForEach-Object { Write-Output "::add-mask::$_" }
-          @(
-            "JWT_PRIVATE_KEY=$privateKey"
-            "JWT_PUBLIC_KEY=$publicKey"
-            "OAUTH2_RSA_PRIVATE_KEY_BASE64=$privateKey"
-            "OAUTH2_RSA_PUBLIC_KEY_BASE64=$publicKey"
-            "MATCHING_OAUTH2_CLIENT_ID=ci-matching-client"
-            "MATCHING_OAUTH2_CLIENT_SECRET=$matchingSecret"
-            "QUOTATION_OAUTH2_CLIENT_ID=ci-quotation-client"
-            "QUOTATION_OAUTH2_CLIENT_SECRET=$quotationSecret"
-            "BOOKING_OAUTH2_CLIENT_ID=ci-booking-client"
-            "BOOKING_OAUTH2_CLIENT_SECRET=$bookingSecret"
-            "RABBITMQ_PASSWORD=$rabbitPassword"
-          ) | Add-Content -Path $env:GITHUB_ENV -Encoding utf8
-
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$RUNNER_TEMP/identity-ci-private.pem"
+          openssl pkcs8 -topk8 -nocrypt -in "$RUNNER_TEMP/identity-ci-private.pem" -outform DER -out "$RUNNER_TEMP/identity-ci-private.der"
+          openssl pkey -in "$RUNNER_TEMP/identity-ci-private.pem" -pubout -outform DER -out "$RUNNER_TEMP/identity-ci-public.der"
+          JWT_PRIVATE_KEY="$(base64 -w0 "$RUNNER_TEMP/identity-ci-private.der")"
+          JWT_PUBLIC_KEY="$(base64 -w0 "$RUNNER_TEMP/identity-ci-public.der")"
+          OAUTH2_RSA_PRIVATE_KEY_BASE64="$JWT_PRIVATE_KEY"
+          OAUTH2_RSA_PUBLIC_KEY_BASE64="$JWT_PUBLIC_KEY"
+          MATCHING_OAUTH2_CLIENT_SECRET="ci-only-synthetic-secret"
+          QUOTATION_OAUTH2_CLIENT_SECRET="ci-only-quotation-secret"
+          BOOKING_OAUTH2_CLIENT_SECRET="ci-only-booking-secret"
+          NOTIFICATION_OAUTH2_CLIENT_SECRET="ci-only-notification-secret"
+          RABBITMQ_PASSWORD="ci-only-synthetic-password"
+          echo "::add-mask::$JWT_PRIVATE_KEY"
+          echo "::add-mask::$JWT_PUBLIC_KEY"
+          echo "::add-mask::$MATCHING_OAUTH2_CLIENT_SECRET"
+          echo "::add-mask::$QUOTATION_OAUTH2_CLIENT_SECRET"
+          echo "::add-mask::$BOOKING_OAUTH2_CLIENT_SECRET"
+          echo "::add-mask::$NOTIFICATION_OAUTH2_CLIENT_SECRET"
+          echo "::add-mask::$RABBITMQ_PASSWORD"
+          echo "JWT_PRIVATE_KEY=$JWT_PRIVATE_KEY" >> "$GITHUB_ENV"
+          echo "JWT_PUBLIC_KEY=$JWT_PUBLIC_KEY" >> "$GITHUB_ENV"
+          echo "OAUTH2_RSA_PRIVATE_KEY_BASE64=$OAUTH2_RSA_PRIVATE_KEY_BASE64" >> "$GITHUB_ENV"
+          echo "OAUTH2_RSA_PUBLIC_KEY_BASE64=$OAUTH2_RSA_PUBLIC_KEY_BASE64" >> "$GITHUB_ENV"
+          echo "MATCHING_OAUTH2_CLIENT_ID=ci-matching-client" >> "$GITHUB_ENV"
+          echo "MATCHING_OAUTH2_CLIENT_SECRET=$MATCHING_OAUTH2_CLIENT_SECRET" >> "$GITHUB_ENV"
+          echo "QUOTATION_OAUTH2_CLIENT_ID=ci-quotation-client" >> "$GITHUB_ENV"
+          echo "QUOTATION_OAUTH2_CLIENT_SECRET=$QUOTATION_OAUTH2_CLIENT_SECRET" >> "$GITHUB_ENV"
+          echo "BOOKING_OAUTH2_CLIENT_ID=ci-booking-client" >> "$GITHUB_ENV"
+          echo "BOOKING_OAUTH2_CLIENT_SECRET=$BOOKING_OAUTH2_CLIENT_SECRET" >> "$GITHUB_ENV"
+          echo "NOTIFICATION_OAUTH2_CLIENT_ID=ci-notification-client" >> "$GITHUB_ENV"
+          echo "NOTIFICATION_OAUTH2_CLIENT_SECRET=$NOTIFICATION_OAUTH2_CLIENT_SECRET" >> "$GITHUB_ENV"
+          echo "RABBITMQ_PASSWORD=$RABBITMQ_PASSWORD" >> "$GITHUB_ENV"
+          echo "::add-mask::K1-CI-Synthetic-Password-123!"
       - name: Run Maven verification
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          .\mvnw.cmd --batch-mode --no-transfer-progress clean verify
-          if ($LASTEXITCODE -ne 0) { throw "Maven verification failed with exit code $LASTEXITCODE." }
-
+        run: ./mvnw --batch-mode --no-transfer-progress clean verify
       - name: Build Docker image
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          docker build --pull -t fixforward-identity-service:ci .
-          if ($LASTEXITCODE -ne 0) { throw "Docker image build failed." }
-
+        run: docker build --pull -t fixforward-identity-service:ci .
       - name: Install Newman
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          npm install --global newman@6.2.1
-          if ($LASTEXITCODE -ne 0) { throw "Newman installation failed." }
-
+        run: npm install --global newman@6.2.1
       - name: Start Identity Service for API regression tests
-        shell: pwsh
+        shell: bash
         env:
           OAUTH2_ENABLED: "true"
           OAUTH2_ISSUER: http://localhost:8080
           OAUTH2_AUDIENCE: fixforward-api
           MATCHING_OAUTH2_CLIENT_ID: ci-matching-client
           MATCHING_OAUTH2_CLIENT_SECRET: ci-only-synthetic-secret
+          NOTIFICATION_OAUTH2_CLIENT_ID: ci-notification-client
+          NOTIFICATION_OAUTH2_CLIENT_SECRET: ci-only-notification-secret
           SERVER_PORT: "8080"
         run: |
-          $ErrorActionPreference = "Stop"
-          $log = Join-Path $env:RUNNER_TEMP "identity-service.log"
-          $errorLog = Join-Path $env:RUNNER_TEMP "identity-service-error.log"
-          $process = Start-Process -FilePath "cmd.exe" -ArgumentList @("/c", ".\mvnw.cmd --batch-mode --no-transfer-progress spring-boot:run") -PassThru -RedirectStandardOutput $log -RedirectStandardError $errorLog
-          Set-Content -Path (Join-Path $env:RUNNER_TEMP "identity-service.pid") -Value $process.Id
-          $healthy = $false
-          for ($attempt = 1; $attempt -le 60; $attempt++) {
-            if ($process.HasExited) { Get-Content $log, $errorLog -ErrorAction SilentlyContinue; throw "Identity Service exited before becoming healthy (exit code $($process.ExitCode))." }
-            try {
-              $response = Invoke-WebRequest -Uri "http://localhost:8080/api/v1/identity/health" -UseBasicParsing -TimeoutSec 5
-              if ($response.StatusCode -eq 200) { $healthy = $true; break }
-            } catch { Start-Sleep -Seconds 5 }
-          }
-          if (-not $healthy) { Get-Content $log, $errorLog -ErrorAction SilentlyContinue; throw "Identity Service did not become healthy within five minutes." }
-          Write-Host "Identity Service is healthy."
-
+          nohup ./mvnw --batch-mode --no-transfer-progress spring-boot:run > "$RUNNER_TEMP/identity-service.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/identity-service.pid"
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://localhost:8080/api/v1/identity/health > /dev/null; then
+              echo "Identity Service is healthy"
+              exit 0
+            fi
+            sleep 5
+          done
+          cat "$RUNNER_TEMP/identity-service.log"
+          exit 1
       - name: Verify Booking Service OAuth2 scope isolation
-        shell: pwsh
+        shell: bash
         env:
           OAUTH2_ISSUER: http://localhost:8080
           MATCHING_OAUTH2_CLIENT_ID: ci-matching-client
           MATCHING_OAUTH2_CLIENT_SECRET: ci-only-synthetic-secret
           BOOKING_OAUTH2_CLIENT_ID: ci-booking-client
           BOOKING_OAUTH2_CLIENT_SECRET: ci-only-booking-secret
+          NOTIFICATION_OAUTH2_CLIENT_ID: ci-notification-client
+          NOTIFICATION_OAUTH2_CLIENT_SECRET: ci-only-notification-secret
         run: |
-          $ErrorActionPreference = "Stop"
-          $bookingPair = $env:BOOKING_OAUTH2_CLIENT_ID + ':' + $env:BOOKING_OAUTH2_CLIENT_SECRET
-          $bookingBasic = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($bookingPair))
-          $booking = Invoke-RestMethod -Method Post -Uri "$env:OAUTH2_ISSUER/oauth2/token" -Headers @{ Authorization = "Basic $bookingBasic" } -ContentType "application/x-www-form-urlencoded" -Body @{ grant_type = "client_credentials"; scope = "quotation.accepted.read" }
-          if ($booking.scope -ne "quotation.accepted.read") { throw "Booking client received unexpected scope: $($booking.scope)" }
-          $matchingPair = $env:MATCHING_OAUTH2_CLIENT_ID + ':' + $env:MATCHING_OAUTH2_CLIENT_SECRET
-          $matchingBasic = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($matchingPair))
-          $rejected = $false
-          try {
-            Invoke-RestMethod -Method Post -Uri "$env:OAUTH2_ISSUER/oauth2/token" -Headers @{ Authorization = "Basic $matchingBasic" } -ContentType "application/x-www-form-urlencoded" -Body @{ grant_type = "client_credentials"; scope = "quotation.accepted.read" } | Out-Null
-          } catch {
-            $statusCode = 0
-            if ($_.Exception.Response -and $_.Exception.Response.StatusCode) { $statusCode = [int]$_.Exception.Response.StatusCode }
-            if ($statusCode -eq 400) { $rejected = $true } else { throw }
-          }
-          if (-not $rejected) { throw "Matching client unexpectedly obtained the Booking-only quotation.accepted.read scope." }
+          booking_response="$(curl --fail --silent --show-error \
+            --user "$BOOKING_OAUTH2_CLIENT_ID:$BOOKING_OAUTH2_CLIENT_SECRET" \
+            --data-urlencode "grant_type=client_credentials" \
+            --data-urlencode "scope=quotation.accepted.read" \
+            "$OAUTH2_ISSUER/oauth2/token")"
+          booking_scope="$(jq -r '.scope' <<< "$booking_response")"
+          test "$booking_scope" = "quotation.accepted.read"
 
+          matching_status="$(curl --silent --output "$RUNNER_TEMP/matching-scope-response.json" \
+            --write-out '%{http_code}' \
+            --user "$MATCHING_OAUTH2_CLIENT_ID:$MATCHING_OAUTH2_CLIENT_SECRET" \
+            --data-urlencode "grant_type=client_credentials" \
+            --data-urlencode "scope=quotation.accepted.read" \
+            "$OAUTH2_ISSUER/oauth2/token")"
+          test "$matching_status" = "400"
       - name: Run Postman API regression suite (Newman)
-        shell: pwsh
         env:
           TEST_PASSWORD: K1-CI-Synthetic-Password-123!
         run: |
-          $ErrorActionPreference = "Stop"
-          newman run postman/Identity-Service-K1.postman_collection.json --environment postman/Identity-Service-K1.postman_environment.json --env-var "baseUrl=http://localhost:8080" --env-var "testPassword=$env:TEST_PASSWORD" --env-var "matchingClientId=ci-matching-client" --env-var "matchingClientSecret=ci-only-synthetic-secret" --reporters cli
-          if ($LASTEXITCODE -ne 0) { throw "Newman API regression suite failed." }
-
-      - name: Stop Identity Service and PostgreSQL
+          newman run postman/Identity-Service-K1.postman_collection.json             --environment postman/Identity-Service-K1.postman_environment.json             --env-var "baseUrl=http://localhost:8080"             --env-var "testPassword=$TEST_PASSWORD"             --env-var "matchingClientId=ci-matching-client"             --env-var "matchingClientSecret=ci-only-synthetic-secret"             --reporters cli
+      - name: Stop Identity Service
         if: always()
-        shell: pwsh
         run: |
-          $pidFile = Join-Path $env:RUNNER_TEMP "identity-service.pid"
-          if (Test-Path $pidFile) {
-            $servicePid = [int](Get-Content $pidFile)
-            Stop-Process -Id $servicePid -Force -ErrorAction SilentlyContinue
-            Remove-Item $pidFile -Force -ErrorAction SilentlyContinue
-          }
-          docker rm -f $env:POSTGRES_CONTAINER 2>$null
+          if [ -f "$RUNNER_TEMP/identity-service.pid" ]; then kill "$(cat "$RUNNER_TEMP/identity-service.pid")" || true; fi
