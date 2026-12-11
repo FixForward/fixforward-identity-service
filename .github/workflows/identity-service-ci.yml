@@ -16,7 +16,7 @@ jobs:
     runs-on: [self-hosted, Windows, X64]
     env:
       DB_HOST: localhost
-      DB_PORT: "5432"
+      DB_PORT: "55432"
       DB_USERNAME: fixforward_identity_user
       DB_PASSWORD: ci_test_password
       POSTGRES_CONTAINER: identity-ci-postgres
@@ -52,7 +52,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           docker rm -f $env:POSTGRES_CONTAINER 2>$null
-          docker run --detach --name $env:POSTGRES_CONTAINER --publish 5432:5432 --env POSTGRES_DB=fixforward_identity_db --env POSTGRES_USER=fixforward_identity_user --env POSTGRES_PASSWORD=ci_test_password postgres:17
+          docker run --detach --name $env:POSTGRES_CONTAINER --publish 55432:5432 --env POSTGRES_DB=fixforward_identity_db --env POSTGRES_USER=fixforward_identity_user --env POSTGRES_PASSWORD=ci_test_password postgres:17
           if ($LASTEXITCODE -ne 0) { throw "Failed to start PostgreSQL container." }
           $ready = $false
           for ($attempt = 1; $attempt -le 30; $attempt++) {
