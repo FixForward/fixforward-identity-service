@@ -130,6 +130,41 @@ jobs:
             --data-urlencode "scope=quotation.accepted.read" \
             "$OAUTH2_ISSUER/oauth2/token")"
           test "$matching_status" = "400"
+
+          notification_response="$(curl --fail --silent --show-error \
+            --user "$NOTIFICATION_OAUTH2_CLIENT_ID:$NOTIFICATION_OAUTH2_CLIENT_SECRET" \
+            --data-urlencode "grant_type=client_credentials" \
+            --data-urlencode "scope=notification.contact.read" \
+            "$OAUTH2_ISSUER/oauth2/token")"
+          notification_token="$(jq -r '.access_token' <<< "$notification_response")"
+          notification_scope="$(jq -r '.scope' <<< "$notification_response")"
+          test "$notification_scope" = "notification.contact.read"
+
+          notification_contact_status="$(curl --silent --output "$RUNNER_TEMP/notification-contact-response.json" \
+            --write-out '%{http_code}' \
+            --header "Authorization: Bearer $notification_token" \
+            "$OAUTH2_ISSUER/internal/v1/users/00000000-0000-0000-0000-000000000001/notification-contact")"
+          test "$notification_contact_status" = "404"
+
+          matching_response="$(curl --fail --silent --show-error \
+            --user "$MATCHING_OAUTH2_CLIENT_ID:$MATCHING_OAUTH2_CLIENT_SECRET" \
+            --data-urlencode "grant_type=client_credentials" \
+            --data-urlencode "scope=matching.read" \
+            "$OAUTH2_ISSUER/oauth2/token")"
+          matching_token="$(jq -r '.access_token' <<< "$matching_response")"
+          forbidden_contact_status="$(curl --silent --output "$RUNNER_TEMP/forbidden-contact-response.json" \
+            --write-out '%{http_code}' \
+            --header "Authorization: Bearer $matching_token" \
+            "$OAUTH2_ISSUER/internal/v1/users/00000000-0000-0000-0000-000000000001/notification-contact")"
+          test "$forbidden_contact_status" = "403"
+
+          excess_scope_status="$(curl --silent --output "$RUNNER_TEMP/notification-excess-scope-response.json" \
+            --write-out '%{http_code}' \
+            --user "$NOTIFICATION_OAUTH2_CLIENT_ID:$NOTIFICATION_OAUTH2_CLIENT_SECRET" \
+            --data-urlencode "grant_type=client_credentials" \
+            --data-urlencode "scope=notification.recipient.read" \
+            "$OAUTH2_ISSUER/oauth2/token")"
+          test "$excess_scope_status" = "400"
       - name: Run Postman API regression suite (Newman)
         env:
           TEST_PASSWORD: K1-CI-Synthetic-Password-123!
