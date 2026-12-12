@@ -12,7 +12,6 @@ import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 
 class OAuth2AuthorizationServerConfigTest {
-
     private final OAuth2AuthorizationServerConfig configuration = new OAuth2AuthorizationServerConfig();
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
@@ -39,13 +38,14 @@ class OAuth2AuthorizationServerConfigTest {
     }
 
     @Test
-    void registersBookingClientWithOnlyAcceptedQuotationReadScope() {
+    void registersBookingClientWithQuotationAndProductPassportScopesOnly() {
         var repository = configuration.registeredClientRepository(passwordEncoder,
                 "matching-service", "matching-secret", "", "", "booking-service", "booking-secret", "", "");
         RegisteredClient client = repository.findByClientId("booking-service");
         assertTrue(client.getAuthorizationGrantTypes().contains(AuthorizationGrantType.CLIENT_CREDENTIALS));
         assertTrue(client.getClientAuthenticationMethods().contains(ClientAuthenticationMethod.CLIENT_SECRET_BASIC));
-        assertEquals(java.util.Set.of("quotation.accepted.read"), client.getScopes());
+        assertEquals(java.util.Set.of("quotation.accepted.read", "booking.product.read", "product.history.write"),
+                client.getScopes());
         assertEquals(Duration.ofMinutes(5), client.getTokenSettings().getAccessTokenTimeToLive());
         assertTrue(passwordEncoder.matches("booking-secret", client.getClientSecret()));
     }
