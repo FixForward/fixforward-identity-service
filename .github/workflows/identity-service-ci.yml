@@ -13,7 +13,7 @@ jobs:
   build:
     name: Build and Test
     # Use the repository's configured Linux self-hosted runner to avoid GitHub-hosted Actions billing limits.
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ubuntu-latest
     services:
       postgres:
         image: postgres:17
