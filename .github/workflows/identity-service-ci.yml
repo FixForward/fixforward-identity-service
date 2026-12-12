@@ -80,6 +80,52 @@ jobs:
         run: ./mvnw --batch-mode --no-transfer-progress clean verify
       - name: Build Docker image
         run: docker build --pull -t fixforward-identity-service:ci .
+
+      - name: Verify non-root Docker runtime and health
+        shell: bash
+        run: |
+          set -euo pipefail
+          image=fixforward-identity-service:ci
+          uid="$(docker run --rm --entrypoint id "$image" -u)"
+          test "$uid" != "0"
+          docker run --detach --name identity-docker-ci --network host \
+            --env DB_HOST=127.0.0.1 \
+            --env DB_PORT=5432 \
+            --env DB_USERNAME="$DB_USERNAME" \
+            --env DB_PASSWORD="$DB_PASSWORD" \
+            --env SERVER_PORT=8081 \
+            --env JWT_ISSUER=http://localhost:8081 \
+            --env JWT_AUDIENCE=fixforward-api \
+            --env JWT_PRIVATE_KEY="$JWT_PRIVATE_KEY" \
+            --env JWT_PUBLIC_KEY="$JWT_PUBLIC_KEY" \
+            --env OAUTH2_ENABLED=true \
+            --env OAUTH2_ISSUER=http://localhost:8081 \
+            --env OAUTH2_AUDIENCE=fixforward-api \
+            --env OAUTH2_RSA_PRIVATE_KEY_BASE64="$OAUTH2_RSA_PRIVATE_KEY_BASE64" \
+            --env OAUTH2_RSA_PUBLIC_KEY_BASE64="$OAUTH2_RSA_PUBLIC_KEY_BASE64" \
+            --env MATCHING_OAUTH2_CLIENT_ID="$MATCHING_OAUTH2_CLIENT_ID" \
+            --env MATCHING_OAUTH2_CLIENT_SECRET="$MATCHING_OAUTH2_CLIENT_SECRET" \
+            --env QUOTATION_OAUTH2_CLIENT_ID="$QUOTATION_OAUTH2_CLIENT_ID" \
+            --env QUOTATION_OAUTH2_CLIENT_SECRET="$QUOTATION_OAUTH2_CLIENT_SECRET" \
+            --env BOOKING_OAUTH2_CLIENT_ID="$BOOKING_OAUTH2_CLIENT_ID" \
+            --env BOOKING_OAUTH2_CLIENT_SECRET="$BOOKING_OAUTH2_CLIENT_SECRET" \
+            --env NOTIFICATION_OAUTH2_CLIENT_ID="$NOTIFICATION_OAUTH2_CLIENT_ID" \
+            --env NOTIFICATION_OAUTH2_CLIENT_SECRET="$NOTIFICATION_OAUTH2_CLIENT_SECRET" \
+            --env RABBITMQ_PASSWORD="$RABBITMQ_PASSWORD" \
+            "$image"
+          healthy=false
+          for attempt in {1..60}; do
+            if curl --fail --silent http://127.0.0.1:8081/api/v1/identity/health >/dev/null; then
+              healthy=true
+              break
+            fi
+            sleep 3
+          done
+          if [ "$healthy" != true ]; then
+            docker logs identity-docker-ci || true
+            exit 1
+          fi
+          docker rm -f identity-docker-ci
       - name: Install Newman
         run: npm install --global newman@6.2.1
       - name: Start Identity Service for API regression tests
