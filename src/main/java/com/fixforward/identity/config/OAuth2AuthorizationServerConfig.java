@@ -40,19 +40,15 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(prefix = "fixforward.oauth2", name = "enabled", havingValue = "true")
 public class OAuth2AuthorizationServerConfig {
-
     @Bean
     @Order(1)
     SecurityFilterChain authorizationServerSecurityFilterChain(HttpSecurity http) throws Exception {
-        OAuth2AuthorizationServerConfigurer authorizationServer =
-                new OAuth2AuthorizationServerConfigurer();
-
+        OAuth2AuthorizationServerConfigurer authorizationServer = new OAuth2AuthorizationServerConfigurer();
         http.securityMatcher(authorizationServer.getEndpointsMatcher())
                 .with(authorizationServer, Customizer.withDefaults())
                 .authorizeHttpRequests(authorize -> authorize.anyRequest().authenticated())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .csrf(csrf -> csrf.disable());
-
         return http.build();
     }
 
@@ -67,79 +63,58 @@ public class OAuth2AuthorizationServerConfig {
             @Value("${fixforward.oauth2.booking.client-secret:}") String bookingClientSecret,
             @Value("${fixforward.oauth2.notification.client-id:}") String notificationClientId,
             @Value("${fixforward.oauth2.notification.client-secret:}") String notificationClientSecret) {
-
-        if (clientId.isBlank() || clientSecret.isBlank()) {
+        if (clientId.isBlank() || clientSecret.isBlank())
             throw new IllegalStateException("Matching OAuth2 client ID and secret must be configured");
-        }
-
         RegisteredClient matchingClient = RegisteredClient.withId(UUID.randomUUID().toString())
-                .clientId(clientId)
-                .clientSecret(passwordEncoder.encode(clientSecret))
+                .clientId(clientId).clientSecret(passwordEncoder.encode(clientSecret))
                 .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
-                .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
-                .scope("matching.read")
+                .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS).scope("matching.read")
                 .clientSettings(ClientSettings.builder().requireAuthorizationConsent(false).build())
-                .tokenSettings(TokenSettings.builder().accessTokenTimeToLive(Duration.ofMinutes(5)).build())
-                .build();
+                .tokenSettings(TokenSettings.builder().accessTokenTimeToLive(Duration.ofMinutes(5)).build()).build();
 
         if ((quotationClientId == null || quotationClientId.isBlank())
-                != (quotationClientSecret == null || quotationClientSecret.isBlank())) {
+                != (quotationClientSecret == null || quotationClientSecret.isBlank()))
             throw new IllegalStateException("Quotation OAuth2 client ID and secret must be configured together");
-        }
         if ((bookingClientId == null || bookingClientId.isBlank())
-                != (bookingClientSecret == null || bookingClientSecret.isBlank())) {
+                != (bookingClientSecret == null || bookingClientSecret.isBlank()))
             throw new IllegalStateException("Booking OAuth2 client ID and secret must be configured together");
-        }
         if ((notificationClientId == null || notificationClientId.isBlank())
-                != (notificationClientSecret == null || notificationClientSecret.isBlank())) {
+                != (notificationClientSecret == null || notificationClientSecret.isBlank()))
             throw new IllegalStateException("Notification OAuth2 client ID and secret must be configured together");
-        }
 
         java.util.List<RegisteredClient> clients = new java.util.ArrayList<>();
         clients.add(matchingClient);
-
         if (quotationClientId != null && !quotationClientId.isBlank()) {
-            clients.add(RegisteredClient.withId(UUID.randomUUID().toString())
-                    .clientId(quotationClientId)
+            clients.add(RegisteredClient.withId(UUID.randomUUID().toString()).clientId(quotationClientId)
                     .clientSecret(passwordEncoder.encode(quotationClientSecret))
                     .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
-                    .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
-                    .scope("matching.read")
+                    .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS).scope("matching.read")
                     .clientSettings(ClientSettings.builder().requireAuthorizationConsent(false).build())
-                    .tokenSettings(TokenSettings.builder().accessTokenTimeToLive(Duration.ofMinutes(5)).build())
-                    .build());
+                    .tokenSettings(TokenSettings.builder().accessTokenTimeToLive(Duration.ofMinutes(5)).build()).build());
         }
-
         if (bookingClientId != null && !bookingClientId.isBlank()) {
-            clients.add(RegisteredClient.withId(UUID.randomUUID().toString())
-                    .clientId(bookingClientId)
+            clients.add(RegisteredClient.withId(UUID.randomUUID().toString()).clientId(bookingClientId)
                     .clientSecret(passwordEncoder.encode(bookingClientSecret))
                     .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
                     .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
-                    .scope("quotation.accepted.read")
+                    .scope("quotation.accepted.read").scope("booking.product.read").scope("product.history.write")
                     .clientSettings(ClientSettings.builder().requireAuthorizationConsent(false).build())
-                    .tokenSettings(TokenSettings.builder().accessTokenTimeToLive(Duration.ofMinutes(5)).build())
-                    .build());
+                    .tokenSettings(TokenSettings.builder().accessTokenTimeToLive(Duration.ofMinutes(5)).build()).build());
         }
-
         if (notificationClientId != null && !notificationClientId.isBlank()) {
-            clients.add(RegisteredClient.withId(UUID.randomUUID().toString())
-                    .clientId(notificationClientId)
+            clients.add(RegisteredClient.withId(UUID.randomUUID().toString()).clientId(notificationClientId)
                     .clientSecret(passwordEncoder.encode(notificationClientSecret))
                     .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
                     .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
                     .scope("notification.contact.read")
                     .clientSettings(ClientSettings.builder().requireAuthorizationConsent(false).build())
-                    .tokenSettings(TokenSettings.builder().accessTokenTimeToLive(Duration.ofMinutes(5)).build())
-                    .build());
+                    .tokenSettings(TokenSettings.builder().accessTokenTimeToLive(Duration.ofMinutes(5)).build()).build());
         }
-
         return new InMemoryRegisteredClientRepository(clients);
     }
 
     @Bean
-    AuthorizationServerSettings authorizationServerSettings(
-            @Value("${fixforward.oauth2.issuer}") String issuer) {
+    AuthorizationServerSettings authorizationServerSettings(@Value("${fixforward.oauth2.issuer}") String issuer) {
         return AuthorizationServerSettings.builder().issuer(issuer).build();
     }
 
@@ -148,18 +123,13 @@ public class OAuth2AuthorizationServerConfig {
             @Value("${fixforward.oauth2.signing.public-key-base64}") String publicKeyBase64,
             @Value("${fixforward.oauth2.signing.private-key-base64}") String privateKeyBase64,
             @Value("${fixforward.oauth2.signing.key-id:fixforward-2026-01}") String keyId) throws Exception {
-
         KeyFactory keyFactory = KeyFactory.getInstance("RSA");
         RSAPublicKey publicKey = (RSAPublicKey) keyFactory.generatePublic(
                 new X509EncodedKeySpec(Base64.getDecoder().decode(publicKeyBase64)));
         RSAPrivateKey privateKey = (RSAPrivateKey) keyFactory.generatePrivate(
                 new PKCS8EncodedKeySpec(Base64.getDecoder().decode(privateKeyBase64)));
-
-        if (publicKey.getModulus().bitLength() < 2048
-                || privateKey.getModulus().bitLength() < 2048) {
+        if (publicKey.getModulus().bitLength() < 2048 || privateKey.getModulus().bitLength() < 2048)
             throw new IllegalArgumentException("OAuth2 RSA signing key must be at least 2048 bits");
-        }
-
         RSAKey rsaKey = new RSAKey.Builder(publicKey).privateKey(privateKey).keyID(keyId).build();
         JWKSet jwkSet = new JWKSet(rsaKey);
         return (selector, context) -> selector.select(jwkSet);
