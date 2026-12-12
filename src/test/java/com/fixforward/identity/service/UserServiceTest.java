@@ -2,6 +2,7 @@
 package com.fixforward.identity.service;
 
 import com.fixforward.identity.dto.LoginRequest;
+import com.fixforward.identity.dto.NotificationContactResponse;
 import com.fixforward.identity.dto.LoginResponse;
 import com.fixforward.identity.dto.RegisterRequest;
 import com.fixforward.identity.dto.RegisterResponse;
@@ -24,6 +25,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Optional;
+import java.util.UUID;
+import org.springframework.web.server.ResponseStatusException;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -210,4 +213,49 @@ class UserServiceTest {
 
         verify(jwtService, never()).generateToken(any(User.class));
     }
+
+    @Test
+    void shouldReturnOnlyEnabledUsersNotificationContact() {
+        UUID userId = UUID.randomUUID();
+        User user = new User();
+        user.setEmail("customer@example.com");
+        user.setEnabled(true);
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+
+        NotificationContactResponse response = userService.getNotificationContact(userId);
+
+        assertEquals(userId, response.userId());
+        assertEquals("customer@example.com", response.email());
+        verify(userRepository).findById(userId);
+    }
+
+    @Test
+    void shouldNotExposeNotificationContactForDisabledUsers() {
+        UUID userId = UUID.randomUUID();
+        User user = new User();
+        user.setEmail("disabled@example.com");
+        user.setEnabled(false);
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> userService.getNotificationContact(userId));
+
+        assertEquals(org.springframework.http.HttpStatus.NOT_FOUND, exception.getStatusCode());
+        verify(userRepository).findById(userId);
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenNotificationContactUserDoesNotExist() {
+        UUID userId = UUID.randomUUID();
+        when(userRepository.findById(userId)).thenReturn(Optional.empty());
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> userService.getNotificationContact(userId));
+
+        assertEquals(org.springframework.http.HttpStatus.NOT_FOUND, exception.getStatusCode());
+        verify(userRepository).findById(userId);
+    }
+
 }
