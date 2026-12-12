@@ -64,7 +64,9 @@ public class OAuth2AuthorizationServerConfig {
             @Value("${fixforward.oauth2.quotation.client-id:}") String quotationClientId,
             @Value("${fixforward.oauth2.quotation.client-secret:}") String quotationClientSecret,
             @Value("${fixforward.oauth2.booking.client-id:}") String bookingClientId,
-            @Value("${fixforward.oauth2.booking.client-secret:}") String bookingClientSecret) {
+            @Value("${fixforward.oauth2.booking.client-secret:}") String bookingClientSecret,
+            @Value("${fixforward.oauth2.notification.client-id:}") String notificationClientId,
+            @Value("${fixforward.oauth2.notification.client-secret:}") String notificationClientSecret) {
 
         if (clientId.isBlank() || clientSecret.isBlank()) {
             throw new IllegalStateException("Matching OAuth2 client ID and secret must be configured");
@@ -87,6 +89,10 @@ public class OAuth2AuthorizationServerConfig {
         if ((bookingClientId == null || bookingClientId.isBlank())
                 != (bookingClientSecret == null || bookingClientSecret.isBlank())) {
             throw new IllegalStateException("Booking OAuth2 client ID and secret must be configured together");
+        }
+        if ((notificationClientId == null || notificationClientId.isBlank())
+                != (notificationClientSecret == null || notificationClientSecret.isBlank())) {
+            throw new IllegalStateException("Notification OAuth2 client ID and secret must be configured together");
         }
 
         java.util.List<RegisteredClient> clients = new java.util.ArrayList<>();
@@ -111,6 +117,18 @@ public class OAuth2AuthorizationServerConfig {
                     .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
                     .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
                     .scope("quotation.accepted.read")
+                    .clientSettings(ClientSettings.builder().requireAuthorizationConsent(false).build())
+                    .tokenSettings(TokenSettings.builder().accessTokenTimeToLive(Duration.ofMinutes(5)).build())
+                    .build());
+        }
+
+        if (notificationClientId != null && !notificationClientId.isBlank()) {
+            clients.add(RegisteredClient.withId(UUID.randomUUID().toString())
+                    .clientId(notificationClientId)
+                    .clientSecret(passwordEncoder.encode(notificationClientSecret))
+                    .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
+                    .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
+                    .scope("notification.contact.read")
                     .clientSettings(ClientSettings.builder().requireAuthorizationConsent(false).build())
                     .tokenSettings(TokenSettings.builder().accessTokenTimeToLive(Duration.ofMinutes(5)).build())
                     .build());

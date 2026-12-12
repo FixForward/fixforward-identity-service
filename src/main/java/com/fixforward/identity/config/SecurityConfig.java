@@ -1,48 +1,50 @@
 package com.fixforward.identity.config;
 
+import java.util.ArrayList;
+import java.util.Collection;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.core.convert.converter.Converter;
+import org.springframework.security.oauth2.jwt.Jwt;
 
 @Configuration
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(
-            HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        JwtGrantedAuthoritiesConverter rolesConverter = new JwtGrantedAuthoritiesConverter();
+        rolesConverter.setAuthoritiesClaimName("roles");
+        rolesConverter.setAuthorityPrefix("");
 
-        JwtGrantedAuthoritiesConverter authoritiesConverter =
-                new JwtGrantedAuthoritiesConverter();
+        JwtGrantedAuthoritiesConverter scopesConverter = new JwtGrantedAuthoritiesConverter();
+        Converter<Jwt, Collection<GrantedAuthority>> combinedAuthorities = jwt -> {
+            Collection<GrantedAuthority> authorities = new ArrayList<>();
+            Collection<GrantedAuthority> roles = rolesConverter.convert(jwt);
+            Collection<GrantedAuthority> scopes = scopesConverter.convert(jwt);
+            if (roles != null) authorities.addAll(roles);
+            if (scopes != null) authorities.addAll(scopes);
+            return authorities;
+        };
 
-        authoritiesConverter.setAuthoritiesClaimName("roles");
-        authoritiesConverter.setAuthorityPrefix("");
-
-        JwtAuthenticationConverter authenticationConverter =
-                new JwtAuthenticationConverter();
-
-        authenticationConverter.setJwtGrantedAuthoritiesConverter(
-                authoritiesConverter);
+        JwtAuthenticationConverter authenticationConverter = new JwtAuthenticationConverter();
+        authenticationConverter.setJwtGrantedAuthoritiesConverter(combinedAuthorities);
 
         http
             .csrf(csrf -> csrf.disable())
-
-            .sessionManagement(session -> session
-                .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-
+            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-
-                .requestMatchers(
-                    HttpMethod.POST,
+                .requestMatchers(HttpMethod.POST,
                     "/api/v1/identity/register",
-                    "/api/v1/identity/login"
-                ).permitAll()
-
+                    "/api/v1/identity/login").permitAll()
                 .requestMatchers(
                     "/api/v1/identity/health",
                     "/actuator/health",
@@ -51,29 +53,19 @@ public class SecurityConfig {
                     "/v3/api-docs/**",
                     "/oauth2/token",
                     "/oauth2/jwks",
-                    "/.well-known/**"
-                    ).permitAll()
-
-                .requestMatchers("/api/v1/identity/admin/**")
-                    .hasRole("ADMIN")
-
-                .requestMatchers("/api/v1/identity/provider/**")
-                    .hasRole("PROVIDER")
-
-                .requestMatchers("/api/v1/identity/customer/**")
-                    .hasRole("CUSTOMER")
-
-                .anyRequest().authenticated()
-            )
-
-            .oauth2ResourceServer(oauth2 -> oauth2
-                .jwt(jwt -> jwt
-                    .jwtAuthenticationConverter(authenticationConverter)
-                )
-            );
+                    "/.well-known/**").permitAll()
+                .requestMatchers("/internal/v1/users/**")
+                    .hasAuthority("SCOPE_notification.contact.read")
+                .requestMatchers("/api/v1/identity/admin/**").hasRole("ADMIN")
+                .requestMatchers("/api/v1/identity/provider/**").hasRole("PROVIDER")
+                .requestMatchers("/api/v1/identity/customer/**").hasRole("CUSTOMER")
+                .anyRequest().authenticated())
+            .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt ->
+                jwt.jwtAuthenticationConverter(authenticationConverter)));
 
         return http.build();
     }
+
     @Bean
     public BCryptPasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();

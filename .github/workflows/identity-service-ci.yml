@@ -12,7 +12,8 @@ permissions:
 jobs:
   build:
     name: Build and Test
-    runs-on: ubuntu-latest
+    # Use the repository's configured Linux self-hosted runner to avoid GitHub-hosted Actions billing limits.
+    runs-on: [self-hosted, linux, x64]
     services:
       postgres:
         image: postgres:17
@@ -52,12 +53,14 @@ jobs:
           MATCHING_OAUTH2_CLIENT_SECRET="ci-only-synthetic-secret"
           QUOTATION_OAUTH2_CLIENT_SECRET="ci-only-quotation-secret"
           BOOKING_OAUTH2_CLIENT_SECRET="ci-only-booking-secret"
+          NOTIFICATION_OAUTH2_CLIENT_SECRET="ci-only-notification-secret"
           RABBITMQ_PASSWORD="ci-only-synthetic-password"
           echo "::add-mask::$JWT_PRIVATE_KEY"
           echo "::add-mask::$JWT_PUBLIC_KEY"
           echo "::add-mask::$MATCHING_OAUTH2_CLIENT_SECRET"
           echo "::add-mask::$QUOTATION_OAUTH2_CLIENT_SECRET"
           echo "::add-mask::$BOOKING_OAUTH2_CLIENT_SECRET"
+          echo "::add-mask::$NOTIFICATION_OAUTH2_CLIENT_SECRET"
           echo "::add-mask::$RABBITMQ_PASSWORD"
           echo "JWT_PRIVATE_KEY=$JWT_PRIVATE_KEY" >> "$GITHUB_ENV"
           echo "JWT_PUBLIC_KEY=$JWT_PUBLIC_KEY" >> "$GITHUB_ENV"
@@ -69,6 +72,8 @@ jobs:
           echo "QUOTATION_OAUTH2_CLIENT_SECRET=$QUOTATION_OAUTH2_CLIENT_SECRET" >> "$GITHUB_ENV"
           echo "BOOKING_OAUTH2_CLIENT_ID=ci-booking-client" >> "$GITHUB_ENV"
           echo "BOOKING_OAUTH2_CLIENT_SECRET=$BOOKING_OAUTH2_CLIENT_SECRET" >> "$GITHUB_ENV"
+          echo "NOTIFICATION_OAUTH2_CLIENT_ID=ci-notification-client" >> "$GITHUB_ENV"
+          echo "NOTIFICATION_OAUTH2_CLIENT_SECRET=$NOTIFICATION_OAUTH2_CLIENT_SECRET" >> "$GITHUB_ENV"
           echo "RABBITMQ_PASSWORD=$RABBITMQ_PASSWORD" >> "$GITHUB_ENV"
           echo "::add-mask::K1-CI-Synthetic-Password-123!"
       - name: Run Maven verification
@@ -85,6 +90,8 @@ jobs:
           OAUTH2_AUDIENCE: fixforward-api
           MATCHING_OAUTH2_CLIENT_ID: ci-matching-client
           MATCHING_OAUTH2_CLIENT_SECRET: ci-only-synthetic-secret
+          NOTIFICATION_OAUTH2_CLIENT_ID: ci-notification-client
+          NOTIFICATION_OAUTH2_CLIENT_SECRET: ci-only-notification-secret
           SERVER_PORT: "8080"
         run: |
           nohup ./mvnw --batch-mode --no-transfer-progress spring-boot:run > "$RUNNER_TEMP/identity-service.log" 2>&1 &
@@ -106,6 +113,8 @@ jobs:
           MATCHING_OAUTH2_CLIENT_SECRET: ci-only-synthetic-secret
           BOOKING_OAUTH2_CLIENT_ID: ci-booking-client
           BOOKING_OAUTH2_CLIENT_SECRET: ci-only-booking-secret
+          NOTIFICATION_OAUTH2_CLIENT_ID: ci-notification-client
+          NOTIFICATION_OAUTH2_CLIENT_SECRET: ci-only-notification-secret
         run: |
           booking_response="$(curl --fail --silent --show-error \
             --user "$BOOKING_OAUTH2_CLIENT_ID:$BOOKING_OAUTH2_CLIENT_SECRET" \
@@ -122,6 +131,41 @@ jobs:
             --data-urlencode "scope=quotation.accepted.read" \
             "$OAUTH2_ISSUER/oauth2/token")"
           test "$matching_status" = "400"
+
+          notification_response="$(curl --fail --silent --show-error \
+            --user "$NOTIFICATION_OAUTH2_CLIENT_ID:$NOTIFICATION_OAUTH2_CLIENT_SECRET" \
+            --data-urlencode "grant_type=client_credentials" \
+            --data-urlencode "scope=notification.contact.read" \
+            "$OAUTH2_ISSUER/oauth2/token")"
+          notification_token="$(jq -r '.access_token' <<< "$notification_response")"
+          notification_scope="$(jq -r '.scope' <<< "$notification_response")"
+          test "$notification_scope" = "notification.contact.read"
+
+          notification_contact_status="$(curl --silent --output "$RUNNER_TEMP/notification-contact-response.json" \
+            --write-out '%{http_code}' \
+            --header "Authorization: Bearer $notification_token" \
+            "$OAUTH2_ISSUER/internal/v1/users/00000000-0000-0000-0000-000000000001/notification-contact")"
+          test "$notification_contact_status" = "404"
+
+          matching_response="$(curl --fail --silent --show-error \
+            --user "$MATCHING_OAUTH2_CLIENT_ID:$MATCHING_OAUTH2_CLIENT_SECRET" \
+            --data-urlencode "grant_type=client_credentials" \
+            --data-urlencode "scope=matching.read" \
+            "$OAUTH2_ISSUER/oauth2/token")"
+          matching_token="$(jq -r '.access_token' <<< "$matching_response")"
+          forbidden_contact_status="$(curl --silent --output "$RUNNER_TEMP/forbidden-contact-response.json" \
+            --write-out '%{http_code}' \
+            --header "Authorization: Bearer $matching_token" \
+            "$OAUTH2_ISSUER/internal/v1/users/00000000-0000-0000-0000-000000000001/notification-contact")"
+          test "$forbidden_contact_status" = "403"
+
+          excess_scope_status="$(curl --silent --output "$RUNNER_TEMP/notification-excess-scope-response.json" \
+            --write-out '%{http_code}' \
+            --user "$NOTIFICATION_OAUTH2_CLIENT_ID:$NOTIFICATION_OAUTH2_CLIENT_SECRET" \
+            --data-urlencode "grant_type=client_credentials" \
+            --data-urlencode "scope=notification.recipient.read" \
+            "$OAUTH2_ISSUER/oauth2/token")"
+          test "$excess_scope_status" = "400"
       - name: Run Postman API regression suite (Newman)
         env:
           TEST_PASSWORD: K1-CI-Synthetic-Password-123!

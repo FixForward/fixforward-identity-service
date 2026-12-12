@@ -4,6 +4,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import com.fixforward.identity.dto.LoginRequest;
+import com.fixforward.identity.dto.NotificationContactResponse;
+import java.util.UUID;
 import com.fixforward.identity.dto.LoginResponse;
 import com.fixforward.identity.dto.RegisterRequest;
 import com.fixforward.identity.dto.RegisterResponse;
@@ -33,6 +35,17 @@ public class UserService {
     this.jwtService = jwtService;
     this.passwordEncoder = passwordEncoder;
 }
+
+    public NotificationContactResponse getNotificationContact(UUID userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND, "USER_NOT_FOUND"));
+        if (!user.isEnabled()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.NOT_FOUND, "USER_NOT_FOUND");
+        }
+        return new NotificationContactResponse(user.getId(), user.getEmail());
+    }
 
     public RegisterResponse registerUser(RegisterRequest request) {
 
