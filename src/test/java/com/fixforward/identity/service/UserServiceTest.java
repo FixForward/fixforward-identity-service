@@ -27,6 +27,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -220,6 +221,7 @@ class UserServiceTest {
         User user = new User();
         user.setEmail("customer@example.com");
         user.setEnabled(true);
+        ReflectionTestUtils.setField(user, "id", userId);
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
 
         NotificationContactResponse response = userService.getNotificationContact(userId);
