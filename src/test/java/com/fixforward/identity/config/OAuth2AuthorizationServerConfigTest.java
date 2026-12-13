@@ -63,6 +63,26 @@ class OAuth2AuthorizationServerConfigTest {
     }
 
     @Test
+    void registersDedicatedDocumentClientWithOnlyExtractionScope() {
+        var repository = configuration.registeredClientRepository(passwordEncoder,
+                "matching-service", "matching-secret", "", "", "", "", "", "",
+                "document-service", "document-secret");
+        RegisteredClient client = repository.findByClientId("document-service");
+        assertTrue(client.getAuthorizationGrantTypes().contains(AuthorizationGrantType.CLIENT_CREDENTIALS));
+        assertTrue(client.getClientAuthenticationMethods().contains(ClientAuthenticationMethod.CLIENT_SECRET_BASIC));
+        assertEquals(java.util.Set.of("document.extract"), client.getScopes());
+        assertEquals(Duration.ofMinutes(5), client.getTokenSettings().getAccessTokenTimeToLive());
+        assertTrue(passwordEncoder.matches("document-secret", client.getClientSecret()));
+    }
+
+    @Test
+    void rejectsPartiallyConfiguredDocumentCredentials() {
+        assertThrows(IllegalStateException.class, () -> configuration.registeredClientRepository(
+                passwordEncoder, "matching-service", "matching-secret", "", "", "", "", "", "",
+                "document-service", ""));
+    }
+
+    @Test
     void rejectsPartiallyConfiguredQuotationCredentials() {
         assertThrows(IllegalStateException.class, () -> configuration.registeredClientRepository(
                 passwordEncoder, "matching-service", "matching-secret", "quotation-service", "", "", "", "", ""));
