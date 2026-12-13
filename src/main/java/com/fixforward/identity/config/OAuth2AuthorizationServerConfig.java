@@ -62,7 +62,9 @@ public class OAuth2AuthorizationServerConfig {
             @Value("${fixforward.oauth2.booking.client-id:}") String bookingClientId,
             @Value("${fixforward.oauth2.booking.client-secret:}") String bookingClientSecret,
             @Value("${fixforward.oauth2.notification.client-id:}") String notificationClientId,
-            @Value("${fixforward.oauth2.notification.client-secret:}") String notificationClientSecret) {
+            @Value("${fixforward.oauth2.notification.client-secret:}") String notificationClientSecret,
+            @Value("${fixforward.oauth2.document.client-id:}") String documentClientId,
+            @Value("${fixforward.oauth2.document.client-secret:}") String documentClientSecret) {
         if (clientId.isBlank() || clientSecret.isBlank())
             throw new IllegalStateException("Matching OAuth2 client ID and secret must be configured");
         RegisteredClient matchingClient = RegisteredClient.withId(UUID.randomUUID().toString())
@@ -81,6 +83,9 @@ public class OAuth2AuthorizationServerConfig {
         if ((notificationClientId == null || notificationClientId.isBlank())
                 != (notificationClientSecret == null || notificationClientSecret.isBlank()))
             throw new IllegalStateException("Notification OAuth2 client ID and secret must be configured together");
+        if ((documentClientId == null || documentClientId.isBlank())
+                != (documentClientSecret == null || documentClientSecret.isBlank()))
+            throw new IllegalStateException("Document OAuth2 client ID and secret must be configured together");
 
         java.util.List<RegisteredClient> clients = new java.util.ArrayList<>();
         clients.add(matchingClient);
@@ -101,6 +106,15 @@ public class OAuth2AuthorizationServerConfig {
                     .clientSettings(ClientSettings.builder().requireAuthorizationConsent(false).build())
                     .tokenSettings(TokenSettings.builder().accessTokenTimeToLive(Duration.ofMinutes(5)).build()).build());
         }
+        if (documentClientId != null && !documentClientId.isBlank()) {
+            clients.add(RegisteredClient.withId(UUID.randomUUID().toString()).clientId(documentClientId)
+                    .clientSecret(passwordEncoder.encode(documentClientSecret))
+                    .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
+                    .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
+                    .scope("document.extract")
+                    .clientSettings(ClientSettings.builder().requireAuthorizationConsent(false).build())
+                    .tokenSettings(TokenSettings.builder().accessTokenTimeToLive(Duration.ofMinutes(5)).build()).build());
+        }
         if (notificationClientId != null && !notificationClientId.isBlank()) {
             clients.add(RegisteredClient.withId(UUID.randomUUID().toString()).clientId(notificationClientId)
                     .clientSecret(passwordEncoder.encode(notificationClientSecret))
@@ -111,6 +125,17 @@ public class OAuth2AuthorizationServerConfig {
                     .tokenSettings(TokenSettings.builder().accessTokenTimeToLive(Duration.ofMinutes(5)).build()).build());
         }
         return new InMemoryRegisteredClientRepository(clients);
+    }
+
+    /** Backward-compatible configuration helper retained for existing unit tests. */
+    RegisteredClientRepository registeredClientRepository(
+            PasswordEncoder passwordEncoder, String clientId, String clientSecret,
+            String quotationClientId, String quotationClientSecret,
+            String bookingClientId, String bookingClientSecret,
+            String notificationClientId, String notificationClientSecret) {
+        return registeredClientRepository(passwordEncoder, clientId, clientSecret,
+                quotationClientId, quotationClientSecret, bookingClientId, bookingClientSecret,
+                notificationClientId, notificationClientSecret, "", "");
     }
 
     @Bean
