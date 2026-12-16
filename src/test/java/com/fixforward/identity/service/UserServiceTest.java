@@ -58,6 +58,8 @@ class UserServiceTest {
     @BeforeEach
     void setUp() {
         customerRole = new Role("CUSTOMER");
+    }
+
     @Test
     void shouldPromoteExistingAccountToProviderOnlyAfterApproval() {
         User user = new User();
@@ -92,8 +94,6 @@ class UserServiceTest {
         assertEquals(org.springframework.http.HttpStatus.BAD_REQUEST, exception.getStatusCode());
         verify(userRepository, never()).findByEmail(anyString());
     }
-
-}
 
     @Test
     void shouldRegisterCustomerSuccessfully() {
