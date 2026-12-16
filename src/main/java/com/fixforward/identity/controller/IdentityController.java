@@ -16,6 +16,8 @@ import com.fixforward.identity.dto.LoginResponse;
 import com.fixforward.identity.dto.RegisterRequest;
 import com.fixforward.identity.dto.RegisterResponse;
 import com.fixforward.identity.service.UserService;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
 
 import jakarta.validation.Valid;
 
@@ -39,6 +41,14 @@ public class IdentityController {
                 .status(HttpStatus.CREATED)
                 .body(response);
     }
+
+    @PostMapping("/admin/providers/approve")
+    public ResponseEntity<RegisterResponse> approveProviderAccount(
+            @Valid @RequestBody ProviderApprovalRequest request) {
+        return ResponseEntity.ok(userService.approveProviderAccount(request.email()));
+    }
+
+    public record ProviderApprovalRequest(@NotBlank @Email String email) {}
 
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> loginUser(
