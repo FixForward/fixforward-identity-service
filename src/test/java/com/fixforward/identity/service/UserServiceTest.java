@@ -58,7 +58,42 @@ class UserServiceTest {
     @BeforeEach
     void setUp() {
         customerRole = new Role("CUSTOMER");
-}
+    }
+
+    @Test
+    void shouldPromoteExistingAccountToProviderOnlyAfterApproval() {
+        User user = new User();
+        user.setEmail("provider@example.com");
+        user.setRole(customerRole);
+        Role providerRole = new Role("PROVIDER");
+        when(userRepository.findByEmail("provider@example.com")).thenReturn(Optional.of(user));
+        when(roleRepository.findByName("PROVIDER")).thenReturn(Optional.of(providerRole));
+        when(userRepository.save(user)).thenReturn(user);
+
+        RegisterResponse response = userService.approveProviderAccount(" provider@example.com ");
+
+        assertEquals("provider@example.com", response.getEmail());
+        assertEquals("PROVIDER", response.getRole());
+        assertEquals("PROVIDER", user.getRole().getName());
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    void shouldRejectProviderApprovalForUnknownAccount() {
+        when(userRepository.findByEmail("missing@example.com")).thenReturn(Optional.empty());
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> userService.approveProviderAccount("missing@example.com"));
+        assertEquals(org.springframework.http.HttpStatus.NOT_FOUND, exception.getStatusCode());
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void shouldRejectBlankEmailForProviderApproval() {
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> userService.approveProviderAccount("  "));
+        assertEquals(org.springframework.http.HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        verify(userRepository, never()).findByEmail(anyString());
+    }
 
     @Test
     void shouldRegisterCustomerSuccessfully() {

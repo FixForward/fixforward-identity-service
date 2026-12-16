@@ -77,6 +77,26 @@ public class UserService {
         );
     }
 
+    @org.springframework.transaction.annotation.Transactional
+    public RegisterResponse approveProviderAccount(String email) {
+        String normalizedEmail = email == null ? "" : email.trim();
+        if (normalizedEmail.isBlank()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "Email is required");
+        }
+        User user = userRepository.findByEmail(normalizedEmail)
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND, "User account not found"));
+        Role providerRole = roleRepository.findByName("PROVIDER")
+                .orElseThrow(() -> new IllegalStateException("PROVIDER role not found"));
+        user.setRole(providerRole);
+        userRepository.save(user);
+        return new RegisterResponse(
+                "Provider account approved. The user must log in again to receive provider permissions.",
+                user.getEmail(),
+                providerRole.getName());
+    }
+
     public LoginResponse loginUser(LoginRequest request) {
 
     User user = userRepository.findByEmail(request.getEmail())
